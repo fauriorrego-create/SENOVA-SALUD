@@ -1,0 +1,71 @@
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# React, TypeScript y Vite
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Machine Learning y Deep Learning
+machine_learning/datasets/**
+!machine_learning/datasets/.gitkeep
+machine_learning/models/**
+!machine_learning/models/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.joblib
+*.h5
+*.ckpt
+checkpoints/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Datos médicos y archivos temporales
+uploads/
+temp/
+tmp/
+medical_data/
+*.dcm
+*.dicom
+
+# Bases de datos locales
+*.db
+*.sqlite
+*.sqlite3
+
+# Registros y pruebas
+*.log
+logs/
+coverage/
+.coverage
+htmlcov/
+
+# Despliegue
+.vercel/
+
+# Editores y sistemas operativos
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
