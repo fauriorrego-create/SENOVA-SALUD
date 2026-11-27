@@ -31,8 +31,8 @@ Verificar la compatibilidad de las dependencias antes de su instalación. Los mo
 - **Metodología SDD:** especificar, planificar, implementar y verificar el desarrollo según los documentos CONSTITUTION, PROJECT_SPEC, PLAN y TASKS.
 - **Arquitectura:** aplicar Feature Architecture en el frontend y Clean Architecture en el backend, separando dominio, aplicación, infraestructura y presentación.
 - **Calidad del código:** aplicar SOLID, DRY, KISS y YAGNI, garantizando modularidad, reutilización y mantenibilidad.
-- **Análisis de radiografías:** utilizar Deep Learning y visión artificial para procesar imágenes radiográficas e identificar posibles hallazgos médicos.
-- **Análisis de laboratorio:** utilizar reglas verificadas y Machine Learning cuando corresponda para interpretar resultados e identificar posibles alteraciones.
+- **Análisis de radiografías:** utilizar Deep Learning y visión artificial para procesar imágenes radiográficas e identificar posibles hallazgos médicos, respetando los límites poblacionales de cada modelo (adultos/adultos mayores en DenseNet-121; visor clínico sin extrapolación en población pediátrica y neonatal).
+- **Análisis de laboratorio:** utilizar reglas verificadas diferenciadas por grupo poblacional (recién nacidos, niños, adolescentes, adultos y adultos mayores) y Machine Learning controlado únicamente dentro de su rango etario validado.
 - **Calidad de los datos:** utilizar datasets autorizados, anonimizados y representativos, separando los datos de entrenamiento, validación y prueba.
 - **Fiabilidad de los modelos:** evaluar, documentar y versionar los modelos, considerando métricas, sesgos y limitaciones antes de su integración.
 - **Comunicación y validación:** implementar API REST mediante FastAPI, validar solicitudes con Pydantic y documentar endpoints con Swagger UI y OpenAPI.
@@ -115,8 +115,9 @@ La IA debe:
 - Crear ramas independientes (feature/*, fix/* y docs/*) según la actividad.
 - Integrar cambios mediante Pull Requests, previa revisión y ejecución de pruebas.
 - Realizar commits frecuentes al completar actividades funcionales.
-- Versionar código, documentación SDD, migraciones y modelos de IA autorizados.
-- Excluir credenciales, variables de entorno, información médica y archivos no autorizados mediante .gitignore.
+- Versionar código, documentación SDD, migraciones, código de entrenamiento/evaluación, configuraciones, arquitecturas, hiperparámetros, métricas, procedencia de datasets, hashes SHA-256 y documentación de modelos (`docs/models/`).
+- Mantener los archivos binarios de modelos entrenados fuera de Git mediante `.gitignore` (respaldo local seguro y bucket privado `sanova-models` en Supabase Storage `≤ 50 MB`, verificados por `SHA-256`).
+- Excluir credenciales, variables de entorno, información médica y archivos no autorizados mediante `.gitignore`.
 
 ## 9. Gestión de cambios
 Toda modificación de requisitos, tecnologías, arquitectura, modelos de IA o base de datos deberá:
@@ -129,16 +130,16 @@ Toda modificación de requisitos, tecnologías, arquitectura, modelos de IA o ba
 
 No se permitirán modificaciones fuera del alcance aprobado de Sanova sin autorización previa.
 ## 10. Checklist de aprobación
-- [ ] Se definió el propósito y alcance de Sanova en el sector salud.
-- [ ] Se establecieron los módulos de análisis de radiografías y resultados de laboratorio.
-- [ ] Se definieron las tecnologías y arquitecturas del sistema.
-- [ ] Se establecieron los principios y convenciones de programación.
-- [ ] Se documentaron las restricciones y reglas para trabajar con IA.
-- [ ] Se definió PostgreSQL en Supabase como base de datos.
-- [ ] Se estableció el despliegue en Vercel y Render.
-- [ ] Se identificaron los criterios de seguridad, privacidad y responsabilidad médica.
-- [ ] Se establecieron las reglas de control de versiones y gestión de cambios.
-- [ ] Se verificó la coherencia entre los documentos SDD.
-- [ ] La constitución fue revisada y aprobada por el equipo.
+- [x] Se definió el propósito y alcance de Sanova en el sector salud.
+- [x] Se establecieron los módulos de análisis de radiografías y resultados de laboratorio.
+- [x] Se definieron las tecnologías y arquitecturas del sistema.
+- [x] Se establecieron los principios y convenciones de programación.
+- [x] Se documentaron las restricciones y reglas para trabajar con IA.
+- [x] Se definió PostgreSQL en Supabase como base de datos.
+- [x] Se estableció el despliegue en Vercel y Render.
+- [x] Se identificaron los criterios de seguridad, privacidad y responsabilidad médica.
+- [x] Se establecieron las reglas de control de versiones y gestión de cambios.
+- [x] Se verificó la coherencia entre los documentos SDD.
+- [x] La constitución fue revisada y aprobada por el equipo.
 
-**Estado:** [Borrador / En revisión / Aprobado]
+**Estado:** Aprobado (prototipo académico integrado)

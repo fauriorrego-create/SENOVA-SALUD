@@ -1,0 +1,58 @@
+from pathlib import Path
+import re
+
+from alembic.config import Config
+
+from app.domain.entities.health import ServiceStatus
+from app.infrastructure.database.session import normalize_database_url
+from app.infrastructure.database.status_checker import PostgresHealthChecker
+from app.infrastructure.ml.model_status_checker import LocalModelAvailabilityChecker
+
+
+def test_normalize_database_url_switches_to_psycopg_and_enforces_tls_for_supabase() -> None:
+    raw = "postgresql://postgres.ref:secret@aws-0-us-east-1.pooler.supabase.com:6543/postgres"
+    normalized = normalize_database_url(raw)
+
+    assert normalized.startswith("postgresql+psycopg://")
+    assert "sslmode=require" in normalized
+
+
+def test_normalize_database_url_converts_legacy_postgres_scheme_without_forcing_local_ssl() -> None:
+    raw = "postgres://postgres:localpass@127.0.0.1:5432/sanova_local"
+    normalized = normalize_database_url(raw)
+
+    assert normalized == "postgresql+psycopg://postgres:localpass@127.0.0.1:5432/sanova_local"
+
+
+def test_health_checker_handles_missing_and_unreachable_database_without_leaking_secrets() -> None:
+    empty_checker = PostgresHealthChecker(database_url="")
+    empty_result = empty_checker.check()
+    assert empty_result.status == ServiceStatus.NOT_CONFIGURED
+
+    secret_token = "SUPER_SECRET_PASSWORD_999"
+    bad_checker = PostgresHealthChecker(
+        database_url=f"postgresql://user:{secret_token}@127.0.0.1:1/nonexistent",
+        connect_timeout=1,
+    )
+    bad_result = bad_checker.check()
+    assert bad_result.status == ServiceStatus.UNAVAILABLE
+    assert secret_token not in bad_result.detail
+
+
+def test_alembic_ini_loads_cleanly_without_hardcoded_credentials() -> None:
+    alembic_ini_path = Path(__file__).resolve().parents[2] / "alembic.ini"
+    alembic_config = Config(str(alembic_ini_path))
+
+    script_location = alembic_config.get_main_option("script_location")
+    assert script_location is not None
+    assert Path(script_location).name == "migrations"
+    assert not alembic_config.get_main_option("sqlalchemy.url")
+
+
+def test_user_facing_status_messages_do_not_expose_internal_task_codes() -> None:
+    db_result = PostgresHealthChecker(database_url="").check()
+    ml_result = LocalModelAvailabilityChecker(model_path="").check()
+    task_code_pattern = re.compile(r"\bT\d{2}\b")
+
+    for message in (db_result.detail, ml_result.xray.detail, ml_result.lab.detail):
+        assert not task_code_pattern.search(message), f"Internal task code leaked: {message}"

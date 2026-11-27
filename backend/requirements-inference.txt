@@ -1,0 +1,10 @@
+# Dependencias de inferencia IA para habilitar en backend/.venv y Render
+# una vez se aprueben y evalúen los modelos (T15-T19) y se valide la RAM del plan de Render.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
+opencv-python-headless==5.1.0.95
+numpy==2.5.4
+pandas==3.1.1
+scikit-learn==1.9.1
+joblib==1.6.0

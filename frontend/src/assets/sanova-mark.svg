@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sanovaBg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F2742"/>
+      <stop offset="52%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="sanovaPulse" x1="16" y1="32" x2="48" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#D1FAE5"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sanovaBg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+  <path d="M27 14C27 12.8954 27.8954 12 29 12H35C36.1046 12 37 12.8954 37 14V27H50C51.1046 27 52 27.8954 52 29V35C52 36.1046 51.1046 37 50 37H37V50C37 51.1046 36.1046 52 35 52H29C27.8954 52 27 51.1046 27 50V37H14C12.8954 37 12 36.1046 12 35V29C12 27.8954 12.8954 27 14 27H27V14Z" fill="#FFFFFF" fill-opacity="0.18"/>
+  <path d="M16 33H24.5L28 24.5L33 41L37.5 29.5L40.5 33H48" stroke="url(#sanovaPulse)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="48" cy="33" r="2.75" fill="#D1FAE5"/>
+</svg>

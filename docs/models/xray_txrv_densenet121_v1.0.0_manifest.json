@@ -1,0 +1,192 @@
+{
+  "model_name": "torchxrayvision-densenet121-res224-all",
+  "model_version": "1.0.0",
+  "status": "active",
+  "usage_scope": "academic_prototype_demonstration_only",
+  "license": "Apache-2.0",
+  "upstream_repository": "https://github.com/mlmed/torchxrayvision",
+  "upstream_citation": "Cohen JP et al., TorchXRayVision: A library of chest X-ray datasets and models, MIDL 2022 (arXiv:2111.00595 / 2002.02497)",
+  "architecture": "DenseNet-121 (1-channel 224x224 grayscale, [-1024, 1024] normalization, 18-class head mapped exclusively to 4 exact approved findings)",
+  "total_parameters": 6966034,
+  "artifact": {
+    "filename": "xray_model_v1.0.0.pt",
+    "local_path": "machine_learning/models/xray_model_v1.0.0.pt",
+    "upstream_url": "https://github.com/mlmed/torchxrayvision/releases/download/v1/nih-pc-chex-mimic_ch-google-openi-kaggle-densenet121-d121-tw-lr001-rot45-tr15-sc15-seed0-best.pt",
+    "upstream_archive_sha256": "56524913dd16a906422e8d8b66a7a5c46be1d82eb7ac012d8103776f1aa68899",
+    "size_bytes": 28440051,
+    "size_mb": 27.12,
+    "within_50mb_supabase_free_limit": true,
+    "sha256": "8288e718fd81edc46246e61291550b904a720915a8c962f0fe2010152bba3908",
+    "weights_only_load_supported": true,
+    "storage_policy": "Artefacto state_dict puro compatible con torch.load(..., weights_only=True), tamaño <= 50 MB compatible con bucket privado sanova-models y almacenamiento local fuera de Git."
+  },
+  "preprocessing": {
+    "color_space": "grayscale_1ch",
+    "intensity_scale": "[-1024.0, 1024.0] via (2 * (px / 255) - 1) * 1024",
+    "crop": "center_square_crop",
+    "resize": "224x224 INTER_AREA",
+    "score_postprocessing": "sigmoid + official TorchXRayVision op_threshs normalization (uncalibrated numeric score; is_calibrated_probability=False)"
+  },
+  "approved_finding_mapping": {
+    "pneumonia": {
+      "txrv_label": "Pneumonia",
+      "txrv_index": 8,
+      "label_es": "Neumonía"
+    },
+    "pneumothorax": {
+      "txrv_label": "Pneumothorax",
+      "txrv_index": 3,
+      "label_es": "Neumotórax"
+    },
+    "cardiomegaly": {
+      "txrv_label": "Cardiomegaly",
+      "txrv_index": 10,
+      "label_es": "Cardiomegalia"
+    },
+    "pleural_effusion": {
+      "txrv_label": "Effusion",
+      "txrv_index": 7,
+      "label_es": "Derrame pleural"
+    }
+  },
+  "excluded_unmapped_txrv_labels": [
+    "Atelectasis",
+    "Consolidation",
+    "Infiltration",
+    "Edema",
+    "Emphysema",
+    "Fibrosis",
+    "Pleural_Thickening",
+    "Nodule",
+    "Mass",
+    "Hernia",
+    "Lung Lesion",
+    "Fracture",
+    "Lung Opacity",
+    "Enlarged Cardiomediastinum"
+  ],
+  "published_third_party_benchmarks": {
+    "source": "TorchXRayVision BENCHMARKS.md (actualizado 2023-07-23) — evaluación externa de terceros sobre 20% held-out",
+    "source_url": "https://github.com/mlmed/torchxrayvision/blob/master/BENCHMARKS.md",
+    "paper_url": "https://arxiv.org/abs/2002.02497",
+    "note": "Métricas publicadas por terceros (mlmed/torchxrayvision). NO corresponden a entrenamiento ni evaluación propia de Sanova.",
+    "nih_chestxray14_20pct_auroc": {
+      "cardiomegaly": 0.88,
+      "pleural_effusion": 0.85,
+      "pneumonia": 0.71,
+      "pneumothorax": 0.75
+    },
+    "padchest_20pct_auroc": {
+      "cardiomegaly": 0.93,
+      "pleural_effusion": 0.95,
+      "pneumonia": 0.82,
+      "pneumothorax": 0.81
+    },
+    "rsna_pneumonia_20pct_auroc": {
+      "pneumonia": 0.86
+    }
+  },
+  "local_runtime_verification": {
+    "verified_at": "2026-11-26T22:52:53.008364+00:00",
+    "python_version": "3.14.8",
+    "torch_version": "2.15.0+cpu",
+    "torchvision_version": "0.29.2+cpu",
+    "opencv_version": "5.1.0",
+    "model_load_ms": 264.4,
+    "sample_inference_ms": [
+      132.4,
+      71.1
+    ],
+    "process_rss_mb_after_inference": 435.41,
+    "sample_predictions": [
+      {
+        "sample": "sample_chest_xray_01.png",
+        "inference_ms": 132.4,
+        "findings": {
+          "pneumonia": {
+            "label_es": "Neumonía",
+            "txrv_label": "Pneumonia",
+            "op_normalized_score": 0.1943,
+            "raw_sigmoid_score": 0.0221
+          },
+          "pneumothorax": {
+            "label_es": "Neumotórax",
+            "txrv_label": "Pneumothorax",
+            "op_normalized_score": 0.3038,
+            "raw_sigmoid_score": 0.006
+          },
+          "cardiomegaly": {
+            "label_es": "Cardiomegalia",
+            "txrv_label": "Cardiomegaly",
+            "op_normalized_score": 0.626,
+            "raw_sigmoid_score": 0.2896
+          },
+          "pleural_effusion": {
+            "label_es": "Derrame pleural",
+            "txrv_label": "Effusion",
+            "op_normalized_score": 0.397,
+            "raw_sigmoid_score": 0.082
+          }
+        }
+      },
+      {
+        "sample": "sample_chest_xray_02.png",
+        "inference_ms": 71.1,
+        "findings": {
+          "pneumonia": {
+            "label_es": "Neumonía",
+            "txrv_label": "Pneumonia",
+            "op_normalized_score": 0.0703,
+            "raw_sigmoid_score": 0.008
+          },
+          "pneumothorax": {
+            "label_es": "Neumotórax",
+            "txrv_label": "Pneumothorax",
+            "op_normalized_score": 0.2829,
+            "raw_sigmoid_score": 0.0056
+          },
+          "cardiomegaly": {
+            "label_es": "Cardiomegalia",
+            "txrv_label": "Cardiomegaly",
+            "op_normalized_score": 0.0117,
+            "raw_sigmoid_score": 0.0012
+          },
+          "pleural_effusion": {
+            "label_es": "Derrame pleural",
+            "txrv_label": "Effusion",
+            "op_normalized_score": 0.1004,
+            "raw_sigmoid_score": 0.0207
+          }
+        }
+      }
+    ]
+  },
+  "demo_samples": [
+    {
+      "filename": "sample_chest_xray_01.png",
+      "public_path": "/demo-xrays/sample_chest_xray_01.png",
+      "source_name": "00000001_000.png",
+      "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/main/tests/00000001_000.png",
+      "label_es": "Muestra pública NIH/TorchXRayVision #1 (PA tórax)",
+      "license": "Dominio público NIH CC0 / repositorio Apache-2.0 mlmed/torchxrayvision",
+      "size_bytes": 182547,
+      "sha256": "c8cbe59e6b9b186060dc68e63965658fa6b5b3ada6648d25c189b8b69b43cd4c"
+    },
+    {
+      "filename": "sample_chest_xray_02.png",
+      "public_path": "/demo-xrays/sample_chest_xray_02.png",
+      "source_name": "00027426_000.png",
+      "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/main/tests/00027426_000.png",
+      "label_es": "Muestra pública NIH/TorchXRayVision #2 (PA tórax)",
+      "license": "Dominio público NIH CC0 / repositorio Apache-2.0 mlmed/torchxrayvision",
+      "size_bytes": 178781,
+      "sha256": "c03ad7e574b14cf8442e61f9a4e849997b5e09f645ece069b714e5d4c5d8a2c2"
+    }
+  ],
+  "clinical_limitations": [
+    "Modelo preentrenado de terceros (TorchXRayVision) entrenado en cohortes internacionales (NIH, PadChest, CheXpert, MIMIC-CXR, RSNA, OpenI, Google); no calibrado ni validado clínicamente en población colombiana.",
+    "Las puntuaciones reflejan salidas numéricas normalizadas por punto operativo de TorchXRayVision y NO equivalen a probabilidades clínicas calibradas ni a un diagnóstico médico.",
+    "Se mapean únicamente los 4 hallazgos exactos autorizados (Neumonía, Neumotórax, Cardiomegalia y Derrame pleural); los 14 hallazgos restantes del modelo base se omiten.",
+    "Destinado exclusivamente a demostración académica orientativa en radiografías de tórax PA/AP de adultos."
+  ]
+}

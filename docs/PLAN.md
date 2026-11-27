@@ -1,10 +1,10 @@
 # PLAN.md — Sanova
 **Etapa SDD:** 3. Planificación.
 **Proyecto:** Sanova | **Sector:** Salud
-**Versión:** 1.1
+**Versión:** 1.4
 **Responsable:** Equipo de desarrollo Sanova
 **Fecha:** 26/11/2026
-**Estado:** En revisión
+**Estado:** Aprobado (prototipo académico integrado)
 
 ## 1. Objetivo del plan
 Establecer la estrategia técnica para desarrollar Sanova mediante Machine Learning, Deep Learning y visión artificial, respetando los requisitos y restricciones aprobados.
@@ -14,25 +14,25 @@ Establecer la estrategia técnica para desarrollar Sanova mediante Machine Learn
 - CONSTITUTION.md: principios, tecnologías y restricciones.
 - PROJECT_SPEC.md: requisitos, alcance y criterios de aceptación.
 - Decisiones técnicas aprobadas durante la clarificación.
-**Versión de la especificación utilizada:** 1.6.
+**Versión de la especificación utilizada:** 1.9.
 
 ## 3. Tecnologías y dependencias
 
 | Tecnología | Propósito | Versión |
 |---|---|---|
-| React, TypeScript, Vite y Material UI | Frontend web. | Por definir |
-| Python, FastAPI y Uvicorn | Backend y API REST. | Por definir |
-| Axios, Swagger UI y OpenAPI | Comunicación y documentación. | Por verificar |
-| Scikit-learn y Joblib | Machine Learning para laboratorio, según método aprobado. | Por definir |
-| PyTorch y Torchvision | Deep Learning para radiografías. | Por definir |
-| OpenCV y Pillow | Procesamiento de imágenes. | Por definir |
-| NumPy y Pandas | Procesamiento de datos. | Por definir |
-| Pydantic y Python Multipart | Validación de solicitudes. | Por definir |
-| PostgreSQL y Supabase | Base de datos. | Por verificar |
-| SQLAlchemy, Psycopg y Alembic | Persistencia y migraciones. | Por definir |
-| Pytest y Vitest | Pruebas automatizadas. | Por definir |
-| Git, GitHub, VS Code y Antigravity | Desarrollo y control de versiones. | Por verificar |
-| Vercel y Render | Despliegue. | Por verificar |
+| React, TypeScript, Vite y Material UI | Frontend web. | 19.3.1, 7.0.2, 8.4.0, 9.6.0 |
+| Python, FastAPI y Uvicorn | Backend y API REST. | 3.14.8, 0.165.0, 0.54.0 |
+| Axios, Swagger UI y OpenAPI | Comunicación y documentación. | Axios 1.21.1, OpenAPI 3.1 |
+| Scikit-learn y Joblib | Machine Learning para laboratorio, según método aprobado. | 1.9.1, 1.6.0 |
+| PyTorch y Torchvision | Deep Learning para radiografías. | 2.15.0+cpu, 0.29.2+cpu |
+| OpenCV y Pillow | Procesamiento de imágenes. | 5.1.0.95 (headless), 13.0.0 |
+| NumPy y Pandas | Procesamiento de datos. | 2.5.4, 3.1.1 |
+| Pydantic y Python Multipart | Validación de solicitudes. | 2.14.4, 0.0.34 |
+| PostgreSQL y Supabase | Base de datos. | PostgreSQL 17.12 (Supabase) |
+| SQLAlchemy, Psycopg y Alembic | Persistencia y migraciones. | 2.1.9, 3.3.9, 1.20.1 |
+| Pytest y Vitest | Pruebas automatizadas. | 9.2.0, 5.1.2 |
+| Git, GitHub, VS Code y Antigravity | Desarrollo y control de versiones. | Git 2.55.0, Jupyter 7.6.5 |
+| Vercel y Render | Despliegue. | Node 24.x, Python 3.14 |
 
 **Dependencias:** Node.js, npm, pip, venv y Jupyter Notebook; registrar versiones compatibles antes de instalar.
 **Justificación:** tecnologías adecuadas para aplicaciones web modulares, procesamiento médico, entrenamiento de modelos y comunicación segura.
@@ -87,7 +87,7 @@ Crear únicamente las carpetas necesarias, respetando las arquitecturas aprobada
 6. La API devuelve resultados, limitaciones y advertencias.
 7. El frontend presenta los resultados; el backend elimina temporales incluso ante errores y la interfaz limpia los datos al salir o reiniciar.
 **Entrenamiento:** seleccionar datasets autorizados y anonimizados, separar entrenamiento, validación y prueba sin fuga de datos; evaluar, documentar y versionar artefactos con SHA-256.
-**Candidatos por evaluar:** CNN (ResNet o DenseNet) para radiografías; reglas verificadas y, si procede, Random Forest para laboratorio. No se consideran aprobados.
+**Modelos integrados (prototipo académico):** `TorchXRayVision densenet121-res224-all` preentrenado (Apache-2.0, `weights_only=True`, 4 hallazgos exactos) restringido a adultos y adultos mayores (`≥ 18` años; pediátrico/neonatal solo visor clínico sin extrapolación); reglas deterministas verificadas (`74` intervalos en 5 grupos poblacionales) como motor principal y `Logistic Regression` calibrada (`CDC NHANES 2021–2023`, `18–80` años) únicamente en demostración académica controlada para laboratorio.
 
 ## 8. Diseño de datos
 
@@ -102,7 +102,7 @@ Crear únicamente las carpetas necesarias, respetando las arquitecturas aprobada
 
 **Persistencia:** PostgreSQL en Supabase; tablas propuestas: modules, xray_types, xray_findings, lab_tests, lab_parameters, reference_ranges, ai_models, model_metrics y technical_events.
 **Validaciones:** formatos, tamaños, unidades, integridad referencial, campos obligatorios y referencias contextualizadas. No almacenar información médica individual.
-**Relaciones:** modules 1:N ai_models y technical_events; lab_tests 1:N lab_parameters; lab_parameters 1:N reference_ranges; ai_models 1:N model_metrics.
+**Relaciones:** `modules` 1:N `xray_types`, `lab_tests`, `ai_models` y `technical_events`; `xray_types` 1:N `xray_findings` y `ai_models` (`SET NULL`); `lab_tests` 1:N `lab_parameters` 1:N `reference_ranges`; `ai_models` 1:N `model_metrics` y compatibilidad de hallazgos por versión vía `supported_finding_codes`.
 **Migraciones:** aprobar esquema, claves y restricciones; aplicar Alembic, verificar conexión, respaldo y recuperación antes de producción.
 
 ## 9. Diseño de interfaz
@@ -165,21 +165,16 @@ Evaluar modelos con datos independientes; documentar métricas, limitaciones y e
 | Recursos limitados en Render | Alto | Optimizar modelos y evaluar memoria y latencia. |
 
 ## 14. Control de versiones
-**Repositorio:** Sanova en GitHub; URL pendiente de asignación.
+**Repositorio:** Sanova en GitHub (`https://github.com/fauriorrego-create/SENOVA-SALUD.git`).
 **Ramas:** main (estable), develop (integración), feature/*, fix/* y docs/*.
 **Estrategia:** desarrollo colaborativo mediante Pull Requests, revisión y pruebas.
-**Convenciones:** Conventional Commits; excluir credenciales, datasets no autorizados y datos médicos mediante .gitignore.
+**Convenciones:** Conventional Commits; excluir credenciales, datasets no autorizados, binarios de modelos entrenados y datos médicos mediante `.gitignore`.
 
 ## 15. Criterios para iniciar la implementación
-- [ ] Constitución y especificación aprobadas.
-- [ ] Requisitos claros y restricciones revisadas.
-- [ ] Ambigüedades importantes resueltas.
-- [ ] Arquitectura definida.
-- [ ] Tecnologías y versiones seleccionadas.
-- [ ] Responsabilidades de los dos módulos establecidas.
-- [ ] Datasets, algoritmos, referencias y métricas aprobados.
-- [ ] Estrategia de pruebas, seguridad y despliegue definida.
-- [ ] Plan revisado y aprobado por el equipo.
+- [x] **Preparación técnica (T03–T06):** Constitución, especificación y plan aprobados; entornos unificados en Python `3.14.8` y Node `24.13.1`, arquitecturas y estrategias definidas.
+- [x] **Base de datos (T07, T12–T14, T17):** Supabase PostgreSQL `17.12` migrado (`20261126_0001`, RLS activo), bucket privado `sanova-models` (`≤ 50 MB`), `4` tipos de radiografía, `74` referencias verificadas en 5 grupos poblacionales (`2026.2-multigrupo-nih-nhlbi-ada`) y metadatos/métricas diferenciadas (`pub_*` vs `own_*`) en `ai_models`/`model_metrics`.
+- [x] **Integración funcional de los dos módulos (T08, T16, T18–T27):** radiografías operativas con `TorchXRayVision densenet121-res224-all` (`27.12 MB`, `SHA-256`, 4 hallazgos en `≥ 18` + visor clínico en pediatría/neonatología); laboratorio operativo en 5 grupos poblacionales por reglas deterministas + demo ML controlada (`18–80`, `lab_model_v1.0.0.joblib`).
+- [ ] **Validación nube y cierre final (T29, T34, T37–T38):** pruebas locales (`55/55`) y QA visual en `360/768/1024/1440 px` completados; pendiente decisión de despliegue en Vercel/Render (limitación 512 MB RAM en Render Free documentada en `docs/DEMO_GUIDE.md`) y aprobación final del equipo.
 
 ## 16. Decisiones técnicas
 
@@ -188,12 +183,13 @@ Evaluar modelos con datos independientes; documentar métricas, limitaciones y e
 | Feature Architecture | Modularidad del frontend. | 26/11/2026 |
 | Clean Architecture | Independencia de la lógica de negocio. | 26/11/2026 |
 | FastAPI y Swagger UI | Servicios REST y documentación. | 26/11/2026 |
-| PostgreSQL y Supabase | Persistencia e integridad de datos. | 26/11/2026 |
-| PyTorch y visión artificial | Análisis radiográfico. | 26/11/2026 |
-| Reglas verificadas y ML cuando aplique | Análisis de laboratorio. | 26/11/2026 |
-| Vercel y Render | Despliegue independiente. | 26/11/2026 |
-| Datasets, algoritmos, métricas y umbrales | Requieren evaluación y aprobación. | Pendiente |
-| Esquema definitivo, recursos y regiones | Requieren validación técnica. | Pendiente |
+| PostgreSQL y Supabase | Persistencia e integridad con RLS y sin exposición pública. | 26/11/2026 |
+| Pivote DL radiografías (preentrenado) | Se cancela entrenamiento propio en Colab/Kaggle; se integra `TorchXRayVision densenet121-res224-all` (Apache-2.0, `weights_only=True`, 4 hallazgos exactos); cuaderno Colab conservado solo como evidencia técnica. | 26/11/2026 |
+| Laboratorio (reglas + demo ML) | Reglas deterministas verificadas (MedlinePlus/ADA/NCEP) como motor principal; `Logistic Regression` calibrada (`CDC NHANES 2021–2023`) solo como demostración académica controlada con salida continua sin bandas arbitrarias. | 26/11/2026 |
+| Python 3.14.8 unificado | Sin dependencia de Google Colab; ejecución consistente en desarrollo local, FastAPI, PyTorch CPU y Scikit-learn. | 26/11/2026 |
+| Binarios de modelos fuera de Git | Respaldo local seguro (`machine_learning/models/` gitignored) + bucket privado `sanova-models` (`≤ 50 MB`, RLS) verificados por `SHA-256`; manifiestos en `docs/models/`. | 26/11/2026 |
+| Despliegue académico (Vercel/Render) | Ejecución local recomendada para las 2 presentaciones; factibilidad Vercel y restricción 512 MB RAM de Render Free documentadas en `docs/DEMO_GUIDE.md`. | 26/11/2026 |
+| Cobertura de 5 grupos poblacionales y rediseño UI | Clasificación etaria en días/meses/años (`0–110`), `74` referencias NIH/ADA/NHLBI, bloqueo transparente de DL pediátrico/neonatal y ML `< 18`/`> 80`, más sistema visual salud-IA verificado en `360/768/1024/1440 px`. | 26/11/2026 |
 
 ## 17. Resultado esperado
 Sanova deberá funcionar como un prototipo web modular del sector salud, con dos módulos de análisis médico, modelos evaluados, API REST documentada, PostgreSQL en Supabase, frontend en Vercel y backend en Render, cumpliendo los requisitos de calidad, seguridad, privacidad y responsabilidad médica.

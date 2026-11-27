@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sanovaBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B2545" />
+      <stop offset="60%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sanovaBg)" />
+  <circle cx="32" cy="32" r="22" stroke="#2DD4BF" stroke-opacity="0.38" stroke-width="1.5" stroke-dasharray="4 4" />
+  <path
+    d="M28 17C28 15.8954 28.8954 15 30 15H34C35.1046 15 36 15.8954 36 17V28H47C48.1046 28 49 28.8954 49 30V34C49 35.1046 48.1046 36 47 36H36V47C36 48.1046 35.1046 49 34 49H30C28.8954 49 28 48.1046 28 47V36H17C15.8954 36 15 35.1046 15 34V30C15 28.8954 15.8954 28 17 28H28V17Z"
+    fill="#FFFFFF"
+  />
+  <circle cx="32" cy="32" r="3.5" fill="#0D9488" />
+</svg>

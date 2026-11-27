@@ -5,10 +5,10 @@
 |---|---|
 | Proyecto | Sanova |
 | Sector | Salud |
-| Versión | 1.6 |
+| Versión | 1.9 |
 | Responsable | Equipo de desarrollo Sanova |
 | Fecha | 2026-11-26 |
-| Estado | En revisión |
+| Estado | Aprobado (prototipo académico integrado) |
 
 ## 1. Descripción general
 Sanova es un prototipo académico web del sector salud que utiliza Machine Learning, Deep Learning y visión artificial para apoyar el análisis de radiografías (rayos X) y resultados de laboratorio, facilitando la identificación de posibles alteraciones médicas sin sustituir el diagnóstico profesional.
@@ -120,13 +120,13 @@ El detalle de carpetas, configuraciones y dependencias se establece en PLAN.md.
 
 ### Módulo 1 — Análisis de radiografías (rayos X)
 - **Responsabilidad y funciones:** identificar patrones mediante Deep Learning y visión artificial; cargar, validar, previsualizar, eliminar metadatos, normalizar, analizar y presentar resultados.
-- **Entrada:** JPG o PNG, máximo 10 MB (propuesto). **Salida:** hallazgos orientativos, puntuación, versión y limitaciones.
-- **Requisitos:** RF-011 a RF-016. **Pendiente:** tipos de radiografías, hallazgos, dimensiones, datasets y algoritmos.
+- **Entrada:** JPG o PNG, máximo 10 MB, edad temporal opcional (días/meses/años) y tipo de estudio (`4` tipos: tórax PA/AP adultos, pediátrico y neonatal). **Salida:** 4 hallazgos exactos en adultos/adultos mayores (neumonía, neumotórax, cardiomegalia, derrame pleural) con puntuación no calibrada, o modo solo visor clínico sin extrapolación en menores de 18 años.
+- **Requisitos:** RF-011 a RF-016. **Modelo integrado:** `TorchXRayVision densenet121-res224-all` preentrenado (Apache-2.0, `weights_only=True`, restringido a adultos y adultos mayores ≥ 18 años).
 
 ### Módulo 2 — Análisis de resultados de laboratorio
-- **Responsabilidad y funciones:** interpretar valores e identificar alteraciones; validar, consultar intervalos, comparar y analizar patrones.
-- **Entrada:** prueba, valores, unidades y contexto. **Salida:** valores dentro o fuera del intervalo e interpretación orientativa.
-- **Requisitos:** RF-023 a RF-028. **Pendiente:** pruebas, unidades, intervalos y uso de ML según datos autorizados.
+- **Responsabilidad y funciones:** interpretar valores e identificar alteraciones por grupo poblacional (recién nacidos, niños, adolescentes, adultos y adultos mayores); validar, consultar intervalos, comparar y reportar transparencia cuando falte rango verificado.
+- **Entrada:** prueba, valores, unidades, contexto y edad temporal opcional en días, meses o años (`0–110`). **Salida:** clasificación por reglas verificadas diferenciadas por edad/sexo/ayuno y, en demostración controlada (`18–80` años), índice continuo ML experimental sin bandas arbitrarias.
+- **Requisitos:** RF-023 a RF-028. **Alcance integrado:** 2 pruebas (9 parámetros, `74` referencias verificadas `2026.2-multigrupo-nih-nhlbi-ada`) + `Logistic Regression` calibrada (`CDC NHANES 2021–2023`, solo demostración controlada `18–80`).
 
 ## 11. Entidades y datos principales
 
@@ -143,7 +143,7 @@ El detalle de carpetas, configuraciones y dependencias se establece en PLAN.md.
 | technical_events | id, module_id, event_type, status, created_at | Entero, texto, fecha | Eventos técnicos no identificables. |
 **Relaciones propuestas:** modules 1:N ai_models y technical_events; lab_tests 1:N lab_parameters; lab_parameters 1:N reference_ranges; ai_models 1:N model_metrics.
 **Datos temporales:** XrayRequest (imagen y metadatos técnicos), LabRequest (prueba, valores, unidades y contexto), AnalysisResult (resultado, versión, advertencias y puntuación cuando aplique), ErrorResponse (código, mensaje y detalles).
-El esquema definitivo, tipos de datos y relaciones deberán aprobarse antes de crear migraciones. Las entidades temporales no se almacenarán en PostgreSQL.
+El esquema definitivo, tipos de datos y relaciones (incluidas `xray_types`, `xray_findings`, `modules` y `ai_models`, pendientes de T12) deberán aprobarse antes de crear migraciones. Las entidades temporales no se almacenarán en PostgreSQL.
 
 ## 12. Gestión de estado
 **Estados:** inicial, cargando, éxito y error; formularios, imágenes y resultados temporales. **Administración:** useState, useEffect y hooks personalizados; Context para configuración no sensible. Limpiar información al iniciar otro análisis o abandonar el módulo. No utilizar localStorage, sessionStorage ni cookies para almacenar datos médicos.
@@ -274,26 +274,23 @@ Los IDs CA-004, CA-006, CP-004, CP-005, CP-008 y CP-009 están retirados y no se
 Obtener una aplicación web funcional del sector salud que permita analizar radiografías y resultados de laboratorio mediante inteligencia artificial, con resultados orientativos, frontend React en Vercel, backend FastAPI en Render y PostgreSQL en Supabase, sin sustituir el diagnóstico profesional.
 
 ## 24. Definición de terminado
-- [ ] Los dos módulos y requisitos obligatorios están implementados.
-- [ ] Las arquitecturas y restricciones establecidas se respetan.
-- [ ] Los modelos cumplen las métricas y umbrales aprobados.
-- [ ] Los criterios de aceptación y casos de prueba están verificados.
-- [ ] PostgreSQL, migraciones, integridad y recuperación están verificados.
-- [ ] La API REST está documentada mediante Swagger UI.
-- [ ] Los controles de seguridad, privacidad y eliminación temporal están verificados.
+- [x] Los dos módulos y requisitos obligatorios están implementados.
+- [x] Las arquitecturas y restricciones establecidas se respetan.
+- [ ] Los modelos cumplen evaluación clínica propia y umbrales definitivos (radiografías con benchmarks de terceros; lab ML solo demostración controlada).
+- [ ] Los criterios de aceptación y casos de prueba están verificados (pendiente CP-027 despliegue nube).
+- [x] PostgreSQL, migraciones, integridad y RLS en Supabase están verificados.
+- [x] La API REST está documentada mediante Swagger UI.
+- [x] Los controles de seguridad, privacidad y eliminación temporal están verificados.
 - [ ] Los despliegues en Vercel y Render están operativos.
-- [ ] Los errores, limitaciones y evidencias están documentados.
-- [ ] La documentación SDD está actualizada y la entrega aprobada.
-**Estado:** [Pendiente / En revisión / Completado]
+- [x] Los errores, limitaciones y evidencias están documentados.
+- [ ] La documentación SDD está actualizada y la entrega aprobada por el equipo.
+**Estado:** En validación final (prototipo académico operativo en local + Supabase)
 
 ## 25. Registro de cambios
 
 | Versión | Fecha | Modificación | Responsable |
 |---|---|---|---|
-| 1.0 | 2026-11-26 | Especificación inicial. | Equipo Sanova |
-| 1.1 | 2026-11-26 | Incorporación de base de datos y reducción documental. | Equipo Sanova |
-| 1.2 | 2026-11-26 | Definición de dos módulos, Supabase, Vercel y Render. | Equipo Sanova |
-| 1.3 | 2026-11-26 | Ajuste de requisitos, indicadores y trazabilidad. | Equipo Sanova |
-| 1.4 | 2026-11-26 | Adaptación a los 25 apartados SDD y actualización del alcance. | Equipo Sanova |
-| 1.5 | 2026-11-26 | Compactación sin eliminar requisitos ni apartados. | Equipo Sanova |
-| 1.6 | 2026-11-26 | Separación de apartados y compactación de formato. | Equipo Sanova |
+| 1.0–1.6 | 2026-11-26 | Especificación inicial, dos módulos, BD, 25 apartados SDD y compactación. | Equipo Sanova |
+| 1.7 | 2026-11-26 | Aprobación para fase de preparación y registro de relaciones pendientes en T12. | Equipo Sanova |
+| 1.8 | 2026-11-26 | Integración de DenseNet-121 preentrenado, reglas de laboratorio y demo ML controlada. | Equipo Sanova |
+| 1.9 | 2026-11-26 | Cobertura de 5 grupos poblacionales (`74` referencias, `4` tipos RX con control pediátrico/neonatal) y rediseño visual integral. | Equipo Sanova |
