@@ -4,6 +4,7 @@ import re
 from alembic.config import Config
 
 from app.domain.entities.health import ServiceStatus
+from app.infrastructure.config.settings import Settings
 from app.infrastructure.database.session import normalize_database_url
 from app.infrastructure.database.status_checker import PostgresHealthChecker
 from app.infrastructure.ml.model_status_checker import LocalModelAvailabilityChecker
@@ -56,3 +57,50 @@ def test_user_facing_status_messages_do_not_expose_internal_task_codes() -> None
 
     for message in (db_result.detail, ml_result.xray.detail, ml_result.lab.detail):
         assert not task_code_pattern.search(message), f"Internal task code leaked: {message}"
+
+
+def test_settings_assembles_encoded_database_url_from_db_components() -> None:
+    settings = Settings(
+        _env_file=None,
+        db_host="aws-2-us-east-1.pooler.supabase.com",
+        db_port=5432,
+        db_name="postgres",
+        db_user="postgres.glvkomhwitsasvdyhklb",
+        db_password="p@ss:w/ord#123%+",
+        db_ssl_mode="require",
+    )
+
+    assert settings.database_url == (
+        "postgresql+psycopg://postgres.glvkomhwitsasvdyhklb:"
+        "p%40ss%3Aw%2Ford%23123%25%2B"
+        "@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require"
+    )
+
+
+def test_settings_respects_explicit_empty_database_url_over_db_components() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="",
+        db_host="aws-2-us-east-1.pooler.supabase.com",
+        db_port=5432,
+        db_name="postgres",
+        db_user="postgres.glvkomhwitsasvdyhklb",
+        db_password="secret",
+        db_ssl_mode="require",
+    )
+
+    assert settings.database_url == ""
+
+
+def test_settings_preserves_explicit_database_url_over_db_components() -> None:
+    explicit_url = "postgresql+psycopg://custom:pass@localhost:5432/customdb"
+    settings = Settings(
+        _env_file=None,
+        database_url=explicit_url,
+        db_host="aws-2-us-east-1.pooler.supabase.com",
+        db_user="postgres.glvkomhwitsasvdyhklb",
+        db_password="secret",
+    )
+
+    assert settings.database_url == explicit_url
+
