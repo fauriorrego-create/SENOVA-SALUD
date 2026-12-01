@@ -9,3 +9,11 @@ psycopg[binary]==3.3.9
 alembic==1.20.1
 pytest==9.2.0
 httpx==0.28.1
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
+numpy==2.5.4
+opencv-python-headless==5.1.0.95
+scikit-learn==1.9.1
+scipy==1.18.1
+joblib==1.6.0
