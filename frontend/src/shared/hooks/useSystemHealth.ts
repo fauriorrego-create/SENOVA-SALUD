@@ -28,29 +28,58 @@ export function useSystemHealth(): UseSystemHealthResult {
     async function loadHealth() {
       setLoading(true);
       setError(null);
-      try {
-        const data = await getSystemHealth(controller.signal);
-        if (isMounted) {
-          setHealth(data);
+      const maxAttempts = import.meta.env.MODE === 'test' ? 1 : 2;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          const data = await getSystemHealth(controller.signal);
+          if (isMounted) {
+            setHealth(data);
+            setError(null);
+          }
+          break;
+        } catch (err) {
+          if (!isMounted) return;
+          const normalized = err instanceof ApiClientError ? err : null;
+          if (normalized?.isCanceled) return;
+
+          const isTransientWakeup =
+            Boolean(normalized?.isNetworkError) ||
+            normalized?.statusCode === 502 ||
+            normalized?.statusCode === 503 ||
+            normalized?.statusCode === 504;
+
+          if (attempt < maxAttempts && isTransientWakeup) {
+            await new Promise<void>((resolve) => {
+              const timerId = window.setTimeout(resolve, 3500);
+              controller.signal.addEventListener(
+                'abort',
+                () => {
+                  window.clearTimeout(timerId);
+                  resolve();
+                },
+                { once: true }
+              );
+            });
+            if (!isMounted || controller.signal.aborted) return;
+            continue;
+          }
+
+          setHealth(null);
+          setError(
+            normalized ??
+              new ApiClientError({
+                message: 'No fue posible verificar la disponibilidad del servicio.',
+                statusCode: 0,
+                code: 'HEALTH_CHECK_ERROR',
+                isNetworkError: true,
+              })
+          );
         }
-      } catch (err) {
-        if (!isMounted) return;
-        const normalized = err instanceof ApiClientError ? err : null;
-        if (normalized?.isCanceled) return;
-        setHealth(null);
-        setError(
-          normalized ??
-            new ApiClientError({
-              message: 'No fue posible verificar la disponibilidad del servicio.',
-              statusCode: 0,
-              code: 'HEALTH_CHECK_ERROR',
-              isNetworkError: true,
-            })
-        );
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+      }
+
+      if (isMounted) {
+        setLoading(false);
       }
     }
 

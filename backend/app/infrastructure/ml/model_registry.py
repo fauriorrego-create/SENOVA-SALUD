@@ -5,16 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+if TYPE_CHECKING:
+    from app.infrastructure.config.settings import Settings
 
-from app.infrastructure.config.settings import Settings
-from app.infrastructure.database.models import AIModelRecord, ModuleModel
-from app.infrastructure.database.session import session_scope
-
+BACKEND_ROOT = Path(__file__).resolve().parents[3]
 REPO_ROOT = Path(__file__).resolve().parents[4]
+DEFAULT_BACKEND_MODELS_DIR = BACKEND_ROOT / "model_artifacts"
 DEFAULT_LOCAL_MODELS_DIR = REPO_ROOT / "machine_learning" / "models"
 XRAY_MANIFEST_PATH = REPO_ROOT / "docs" / "models" / "xray_txrv_densenet121_v1.0.0_manifest.json"
 LAB_MANIFEST_PATH = REPO_ROOT / "docs" / "models" / "lab_model_v1.0.0_manifest.json"
@@ -31,20 +29,48 @@ class RegisteredModelMetadata:
     supported_finding_codes: tuple[str, ...] = ()
 
 
-def resolve_models_directory(settings: Settings | None, explicit_model_path: str = "") -> Path | None:
-    """Resolve the model artifacts directory safely.
+def _directory_has_model_artifacts(directory: Path) -> bool:
+    if not directory.is_dir():
+        return False
+    return any(directory.glob("*.pt")) or any(directory.glob("*.joblib"))
 
-    - If `explicit_model_path` or `settings.model_path` is provided, use it directly.
-    - If empty AND `settings.database_url` is configured (live backend environment),
-      fall back to the repository's local gitignored `machine_learning/models` directory.
-    - If both `model_path` and `database_url` are empty (unconfigured test mode), return None.
+
+def resolve_models_directory(settings: Settings | None, explicit_model_path: str = "") -> Path | None:
+    """Resolve the model artifacts directory safely across local dev and cloud deploys (e.g. Render).
+
+    Resolution order:
+    1. Explicit `explicit_model_path` or `settings.model_path` (absolute, or relative to CWD,
+       `backend/`, or repo root).
+    2. When empty AND `settings.database_url` is configured:
+       a. `backend/model_artifacts` (target of `backend/scripts/download_models.py`) if populated.
+       b. `machine_learning/models` (local gitignored directory) if present.
+       c. `backend/model_artifacts` if present as an empty directory.
+    3. If both `model_path` and `database_url` are empty (unconfigured test mode), return None.
     """
-    raw_path = explicit_model_path.strip() or (settings.model_path.strip() if settings else "")
+    raw_path = (
+        explicit_model_path.strip().strip('"').strip("'")
+        or (settings.model_path.strip().strip('"').strip("'") if settings else "")
+    )
     if raw_path:
-        path = Path(raw_path)
-        return path if path.exists() else None
+        direct = Path(raw_path)
+        if direct.exists():
+            return direct
+        if not direct.is_absolute():
+            for base in (BACKEND_ROOT, REPO_ROOT):
+                candidate = base / direct
+                if candidate.exists():
+                    return candidate
+        return None
     if settings is not None and settings.database_url.strip():
-        return DEFAULT_LOCAL_MODELS_DIR if DEFAULT_LOCAL_MODELS_DIR.is_dir() else None
+        if _directory_has_model_artifacts(DEFAULT_BACKEND_MODELS_DIR):
+            return DEFAULT_BACKEND_MODELS_DIR
+        if _directory_has_model_artifacts(DEFAULT_LOCAL_MODELS_DIR):
+            return DEFAULT_LOCAL_MODELS_DIR
+        if DEFAULT_LOCAL_MODELS_DIR.is_dir():
+            return DEFAULT_LOCAL_MODELS_DIR
+        if DEFAULT_BACKEND_MODELS_DIR.is_dir():
+            return DEFAULT_BACKEND_MODELS_DIR
+        return None
     return None
 
 
@@ -64,6 +90,12 @@ def get_active_model_metadata(
     """Query the active registered AIModelRecord for a module from PostgreSQL."""
     if settings is None or not settings.database_url.strip():
         return None
+    from sqlalchemy import select
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.infrastructure.database.models import AIModelRecord, ModuleModel
+    from app.infrastructure.database.session import session_scope
+
     try:
         with session_scope(settings) as session:
             stmt = (

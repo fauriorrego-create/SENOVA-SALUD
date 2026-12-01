@@ -9,6 +9,8 @@ forced equivalences or temporary disk writes.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import gc
+import importlib.util
 from pathlib import Path
 import threading
 from typing import Any
@@ -131,6 +133,12 @@ def _load_or_get_cached_densenet(artifact: Path, expected_sha256: str) -> Any:
         import torch
         import torchvision
 
+        torch.set_num_threads(1)
+        try:
+            torch.set_num_interop_threads(1)
+        except RuntimeError:
+            pass
+
         state_dict = torch.load(artifact, map_location="cpu", weights_only=True)
         model = torchvision.models.densenet121(weights=None)
         model.features.conv0 = torch.nn.Conv2d(
@@ -139,6 +147,8 @@ def _load_or_get_cached_densenet(artifact: Path, expected_sha256: str) -> Any:
         model.classifier = torch.nn.Linear(model.classifier.in_features, TXRV_NUM_CLASSES)
 
         missing, unexpected = model.load_state_dict(state_dict, strict=False)
+        del state_dict
+        gc.collect()
         non_trivial_missing = [k for k in missing if not k.endswith("num_batches_tracked")]
         if non_trivial_missing or unexpected:
             raise ServiceUnavailableError(
@@ -197,14 +207,10 @@ class SafeXrayInferenceAdapter(XrayModelInferenceService):
     def is_available(self) -> bool:
         if self._resolve_verified_artifact() is None:
             return False
-        try:
-            import cv2  # noqa: F401
-            import numpy  # noqa: F401
-            import torch  # noqa: F401
-            import torchvision  # noqa: F401
-        except ImportError:
-            return False
-        return True
+        return all(
+            importlib.util.find_spec(pkg) is not None
+            for pkg in ("cv2", "numpy", "torch", "torchvision")
+        )
 
     def _preprocess_in_memory(self, sanitized_bytes: bytes) -> Any:
         import cv2
@@ -250,7 +256,7 @@ class SafeXrayInferenceAdapter(XrayModelInferenceService):
             tensor = self._preprocess_in_memory(image.sanitized_bytes)
             op_threshs = torch.tensor(TXRV_OP_THRESHS, dtype=torch.float32)
 
-            with torch.no_grad():
+            with torch.inference_mode():
                 logits = model(tensor)
                 raw_probs = torch.sigmoid(logits)[0]
                 norm_scores = torch.full_like(raw_probs, 0.5)
@@ -261,6 +267,7 @@ class SafeXrayInferenceAdapter(XrayModelInferenceService):
                     (1.0 - raw_probs[mask_gt]) / ((1.0 - op_threshs[mask_gt]) * 2.0)
                 )
                 norm_scores = norm_scores.clamp(0.0, 1.0)
+            del tensor
         except ServiceUnavailableError:
             raise
         except Exception as exc:

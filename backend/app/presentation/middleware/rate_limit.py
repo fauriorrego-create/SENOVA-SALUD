@@ -7,7 +7,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.presentation.schemas.health_schema import ErrorResponse
 
-EXEMPT_PATHS = {"/docs", "/redoc", "/openapi.json"}
+EXEMPT_PATHS = {"/", "/docs", "/redoc", "/openapi.json"}
 
 
 class InMemoryRateLimitMiddleware(BaseHTTPMiddleware):
@@ -20,10 +20,14 @@ class InMemoryRateLimitMiddleware(BaseHTTPMiddleware):
         self._buckets: dict[str, deque[float]] = defaultdict(deque)
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path in EXEMPT_PATHS or request.method == "OPTIONS":
+        if request.url.path in EXEMPT_PATHS or request.method in ("OPTIONS", "HEAD"):
             return await call_next(request)
 
-        client_key = request.client.host if request.client else "unknown"
+        forwarded_for = request.headers.get("x-forwarded-for", "").strip()
+        if forwarded_for:
+            client_key = forwarded_for.split(",")[0].strip() or "unknown"
+        else:
+            client_key = request.client.host if request.client else "unknown"
         now = time.monotonic()
         cutoff = now - self._window_seconds
         bucket = self._buckets[client_key]

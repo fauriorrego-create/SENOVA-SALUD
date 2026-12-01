@@ -49,6 +49,27 @@ def test_pillow_image_processor_validates_and_sanitizes_valid_png() -> None:
     assert len(result.sanitized_bytes) > 0
 
 
+def test_pillow_image_processor_accepts_jpg_mime_aliases_and_empty_mime_for_valid_jpeg() -> None:
+    processor = PillowXrayImageProcessor(max_upload_size_mb=10)
+    img = Image.new("L", (192, 192), color=140)
+    buf = BytesIO()
+    img.save(buf, format="JPEG")
+    jpg_bytes = buf.getvalue()
+
+    for content_type in ("image/jpg", "image/pjpeg", ""):
+        res = processor.validate_and_sanitize(
+            XrayImagePayload(
+                filename="thorax_pa.jpg",
+                content_type=content_type,
+                size_bytes=len(jpg_bytes),
+                raw_bytes=jpg_bytes,
+            )
+        )
+        assert res.format_name == "JPEG"
+        assert res.width == 192
+        assert res.height == 192
+
+
 def test_pillow_image_processor_rejects_disguised_malicious_payload() -> None:
     processor = PillowXrayImageProcessor(max_upload_size_mb=10)
     fake_bytes = b"%PDF-1.7 fake disguised as png"

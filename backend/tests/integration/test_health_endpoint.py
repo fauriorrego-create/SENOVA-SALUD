@@ -63,3 +63,31 @@ def test_unknown_route_returns_controlled_error_schema() -> None:
     assert body["code"] == "HTTP_404"
     assert "message" in body
     assert "details" in body
+
+
+def test_root_probe_and_normalized_cors_preflight_work_for_cloud_deploys() -> None:
+    test_settings = Settings(
+        _env_file=None,
+        app_env="production",
+        database_url="",
+        model_path="",
+        cors_origins="https://sanova-demo.vercel.app/",
+    )
+    app = create_app(settings=test_settings)
+    app.dependency_overrides[get_settings] = lambda: test_settings
+    client = TestClient(app)
+
+    root_res = client.get("/")
+    assert root_res.status_code == 200
+    assert root_res.json()["health"] == "/api/v1/health"
+
+    preflight = client.options(
+        "/api/v1/health",
+        headers={
+            "Origin": "https://sanova-demo.vercel.app",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "Accept, Content-Type",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers.get("access-control-allow-origin") == "https://sanova-demo.vercel.app"

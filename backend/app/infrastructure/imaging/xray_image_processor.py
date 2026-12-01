@@ -13,7 +13,14 @@ from app.domain.exceptions.domain_exceptions import (
 )
 from app.domain.interfaces.xray_interfaces import XrayImageProcessor
 
-ALLOWED_MIME_TYPES = {"image/jpeg", "image/png"}
+ALLOWED_MIME_TYPES = {
+    "image/jpeg",
+    "image/jpg",
+    "image/pjpeg",
+    "image/png",
+    "image/x-png",
+}
+FALLBACK_EMPTY_MIME_TYPES = {"", "application/octet-stream"}
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 ALLOWED_PIL_FORMATS = {"JPEG", "PNG"}
 MIN_DIMENSION_PX = 64
@@ -48,7 +55,9 @@ class PillowXrayImageProcessor(XrayImageProcessor):
             )
 
         extension = Path(payload.filename or "").suffix.lower()
-        if payload.content_type not in ALLOWED_MIME_TYPES or extension not in ALLOWED_EXTENSIONS:
+        normalized_mime = (payload.content_type or "").split(";")[0].strip().lower()
+        mime_ok = normalized_mime in ALLOWED_MIME_TYPES or normalized_mime in FALLBACK_EMPTY_MIME_TYPES
+        if not mime_ok or extension not in ALLOWED_EXTENSIONS:
             raise UnsupportedMediaError(
                 "Formato de archivo no admitido. Envíe únicamente imágenes JPG o PNG."
             )

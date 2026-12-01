@@ -1,3 +1,8 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/((?!assets/|demo-xrays/|favicon\\.svg).*)",
+      "destination": "/index.html"
+    }
+  ]
 }

@@ -104,3 +104,43 @@ def test_settings_preserves_explicit_database_url_over_db_components() -> None:
 
     assert settings.database_url == explicit_url
 
+
+def test_settings_normalizes_cors_origins_with_trailing_slashes_quotes_and_semicolons() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="",
+        cors_origins=' "https://sanova.vercel.app/", \'http://localhost:5173/\'; https://sanova.vercel.app ',
+    )
+    assert settings.cors_origins_list == [
+        "https://sanova.vercel.app",
+        "http://localhost:5173",
+    ]
+
+
+def test_resolve_models_directory_supports_backend_model_artifacts_and_relative_paths(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    from app.infrastructure.ml import model_registry
+
+    artifacts_dir = tmp_path / "model_artifacts"
+    artifacts_dir.mkdir()
+    (artifacts_dir / "xray_model_v1.0.0.pt").write_bytes(b"weights")
+
+    monkeypatch.setattr(model_registry, "BACKEND_ROOT", tmp_path)
+    monkeypatch.setattr(model_registry, "DEFAULT_BACKEND_MODELS_DIR", artifacts_dir)
+
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg://u:p@localhost:5432/db",
+        model_path="",
+    )
+    assert model_registry.resolve_models_directory(settings) == artifacts_dir
+
+    rel_settings = Settings(
+        _env_file=None,
+        database_url="",
+        model_path="model_artifacts",
+    )
+    assert model_registry.resolve_models_directory(rel_settings) == artifacts_dir
+

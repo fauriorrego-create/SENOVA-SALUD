@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../src/app/router';
 import { sanovaTheme } from '../src/app/theme';
+import { normalizeApiBaseUrl } from '../src/shared/config/env';
 import * as healthService from '../src/shared/services/healthService';
 import { httpClient } from '../src/shared/services/httpClient';
 
@@ -114,7 +115,13 @@ describe('Sanova platform navigation, design system, and landing page', () => {
     expect(screen.getByRole('navigation', { name: /Menú móvil/i })).toBeInTheDocument();
   });
 
-  it('configures the Axios HTTP client for versioned REST API calls', () => {
+  it('configures the Axios HTTP client for versioned REST API calls and normalizes deployment URLs', () => {
     expect(httpClient.defaults.baseURL).toMatch(/\/api\/v1$/);
+    expect(normalizeApiBaseUrl('https://sanova-api.onrender.com/')).toBe(
+      'https://sanova-api.onrender.com'
+    );
+    expect(normalizeApiBaseUrl(' "https://sanova-api.onrender.com/api/v1/" ')).toBe(
+      'https://sanova-api.onrender.com'
+    );
   });
 });

@@ -29,7 +29,7 @@ export class ApiClientError extends Error {
 
 export const httpClient = axios.create({
   baseURL: `${ENV.API_BASE_URL}/api/v1`,
-  timeout: 15000,
+  timeout: 65000,
   headers: {
     Accept: 'application/json',
   },
@@ -52,11 +52,15 @@ export function normalizeApiError(error: unknown): ApiClientError {
   if (axios.isAxiosError(error)) {
     const axiosError = error as AxiosError<Partial<ApiErrorResponse>>;
     if (!axiosError.response) {
+      const isTimeout =
+        axiosError.code === 'ECONNABORTED' ||
+        /timeout/i.test(axiosError.message ?? '');
       return new ApiClientError({
-        message:
-          'No fue posible conectar con el servidor de análisis. Verifique que el servicio se encuentre en ejecución.',
+        message: isTimeout
+          ? 'El servidor tardó demasiado en responder (puede estar iniciando en la nube). Espere unos segundos e intente nuevamente.'
+          : 'No fue posible conectar con el servidor de análisis. Verifique que el servicio se encuentre en ejecución y con CORS habilitado.',
         statusCode: 0,
-        code: 'NETWORK_UNAVAILABLE',
+        code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_UNAVAILABLE',
         isNetworkError: true,
       });
     }
@@ -72,7 +76,9 @@ export function normalizeApiError(error: unknown): ApiClientError {
       422: 'Los datos ingresados presentan errores de validación.',
       429: 'Se recibieron demasiadas solicitudes. Espere unos instantes e intente de nuevo.',
       500: 'Ocurrió un error interno controlado al procesar la solicitud.',
+      502: 'El servidor se está iniciando o reiniciando temporalmente. Espere unos segundos e intente de nuevo.',
       503: 'El servicio de análisis o el catálogo requerido no está disponible temporalmente.',
+      504: 'El servidor tardó demasiado en completar la operación. Intente nuevamente en unos segundos.',
     };
 
     return new ApiClientError({

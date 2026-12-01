@@ -72,6 +72,11 @@ def parse_sex_and_fasting_context(context: str | None) -> tuple[str | None, bool
     return sex, has_fasting
 
 
+def _extract_major_minor(version_str: str) -> tuple[str, ...]:
+    parts = [part for part in version_str.strip().split(".") if part]
+    return tuple(parts[:2])
+
+
 def check_runtime_ml_dependencies(expected_sklearn_version: str | None = None) -> tuple[bool, str]:
     """Verify optional inference dependencies (joblib, scikit-learn, pandas) and version compatibility."""
 
@@ -86,11 +91,14 @@ def check_runtime_ml_dependencies(expected_sklearn_version: str | None = None) -
     if missing:
         return False, f"Dependencias opcionales de inferencia no instaladas: {', '.join(missing)}."
 
-    if expected_sklearn_version and versions["scikit-learn"] != expected_sklearn_version:
+    if expected_sklearn_version and (
+        _extract_major_minor(versions["scikit-learn"])
+        != _extract_major_minor(expected_sklearn_version)
+    ):
         return (
             False,
             f"Incompatibilidad de versión scikit-learn (instalada {versions['scikit-learn']}, "
-            f"esperada {expected_sklearn_version}).",
+            f"esperada serie {expected_sklearn_version}).",
         )
 
     return True, f"Dependencias compatibles ({versions})."
@@ -136,16 +144,9 @@ class SafeLabMLInferenceAdapter(LabMLInferenceService):
         if not expected_sha:
             return None
 
-        if self._model_path:
-            base_path: Path | None = Path(self._model_path)
-            if not base_path.exists():
-                base_path = None
-        elif self._settings is not None:
-            from app.infrastructure.ml.model_registry import resolve_models_directory
+        from app.infrastructure.ml.model_registry import resolve_models_directory
 
-            base_path = resolve_models_directory(self._settings, self._model_path)
-        else:
-            base_path = None
+        base_path = resolve_models_directory(self._settings, self._model_path)
         if base_path is None:
             return None
 

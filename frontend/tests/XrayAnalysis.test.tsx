@@ -67,6 +67,16 @@ describe('X-ray analysis interactive workspace', () => {
     const basicResult = xrayValidation.validateXrayFileBasics(oversized);
     expect(basicResult.valid).toBe(false);
     expect(basicResult.error).toMatch(/10 MB/i);
+
+    const jpgAliasFile = new File([new Uint8Array([255, 216, 255])], 'thorax.jpg', {
+      type: 'image/jpg',
+    });
+    expect(xrayValidation.validateXrayFileBasics(jpgAliasFile).valid).toBe(true);
+
+    const emptyMimeJpg = new File([new Uint8Array([255, 216, 255])], 'thorax.jpeg', {
+      type: '',
+    });
+    expect(xrayValidation.validateXrayFileBasics(emptyMimeJpg).valid).toBe(true);
   });
 
   it('loads a valid radiograph via drag and drop, supports interactive zoom/reset/expanded modal, and cleans up preview', async () => {

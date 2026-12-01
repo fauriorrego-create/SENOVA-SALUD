@@ -1,5 +1,12 @@
 export const XRAY_VALIDATION_RULES = {
-  ALLOWED_MIME_TYPES: ['image/jpeg', 'image/png'] as const,
+  ALLOWED_MIME_TYPES: [
+    'image/jpeg',
+    'image/jpg',
+    'image/pjpeg',
+    'image/png',
+    'image/x-png',
+  ] as const,
+  FALLBACK_EMPTY_MIME_TYPES: ['', 'application/octet-stream'] as const,
   ALLOWED_EXTENSIONS: ['.jpg', '.jpeg', '.png'] as const,
   MAX_SIZE_BYTES: 10 * 1024 * 1024, // 10 MB
   MIN_DIMENSION_PX: 64,
@@ -32,9 +39,10 @@ export function validateXrayFileBasics(file: File): XrayFileValidationResult {
     };
   }
 
-  const mimeAllowed = (XRAY_VALIDATION_RULES.ALLOWED_MIME_TYPES as readonly string[]).includes(
-    file.type
-  );
+  const normalizedMime = (file.type || '').trim().toLowerCase();
+  const mimeAllowed =
+    (XRAY_VALIDATION_RULES.ALLOWED_MIME_TYPES as readonly string[]).includes(normalizedMime) ||
+    (XRAY_VALIDATION_RULES.FALLBACK_EMPTY_MIME_TYPES as readonly string[]).includes(normalizedMime);
   if (!mimeAllowed || !hasAllowedExtension(file.name)) {
     return {
       valid: false,

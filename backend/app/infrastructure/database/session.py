@@ -15,7 +15,7 @@ LOCAL_DB_HOSTS = {"localhost", "127.0.0.1", "::1"}
 def normalize_database_url(raw_url: str, default_ssl_mode: str = "require") -> str:
     """Normalize PostgreSQL URLs to SQLAlchemy Psycopg 3 driver and enforce TLS for remote hosts."""
 
-    cleaned = raw_url.strip()
+    cleaned = raw_url.strip().strip('"').strip("'")
     if not cleaned:
         return ""
 
@@ -49,12 +49,21 @@ def _get_cached_engine(
     max_overflow: int,
     connect_timeout: int,
 ) -> Engine:
+    parsed = urlsplit(normalized_url)
+    hostname = (parsed.hostname or "").lower()
+    connect_args: dict[str, object] = {"connect_timeout": connect_timeout}
+
+    # Disable Psycopg 3 auto-prepared statements on Supabase/PgBouncer transaction poolers (port 6543)
+    if parsed.port == 6543 or "pooler.supabase.com" in hostname:
+        connect_args["prepare_threshold"] = None
+
     return create_engine(
         normalized_url,
         pool_pre_ping=True,
+        pool_recycle=300,
         pool_size=pool_size,
         max_overflow=max_overflow,
-        connect_args={"connect_timeout": connect_timeout},
+        connect_args=connect_args,
     )
 
 

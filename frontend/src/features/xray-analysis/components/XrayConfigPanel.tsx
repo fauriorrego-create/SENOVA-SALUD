@@ -245,6 +245,7 @@ export function XrayConfigPanel({
                   <Select
                     labelId="xray-age-unit-label"
                     id="xray-age-unit"
+                    name="xrayAgeUnit"
                     value={ageUnit}
                     label="Unidad"
                     onChange={(e) => onChangeAgeUnit?.(e.target.value as AgeUnit)}
@@ -297,6 +298,7 @@ export function XrayConfigPanel({
               <Select
                 labelId="xray-type-select-label"
                 id="xray-type-select"
+                name="xrayTypeId"
                 value={selectedTypeId}
                 label="Tipo de radiografía"
                 onChange={(event) => onSelectType(event.target.value)}
@@ -385,7 +387,11 @@ export function XrayConfigPanel({
                   />
                   <Chip
                     size="small"
-                    label={`Formato: ${fileMetadata.mimeType.replace('image/', '').toUpperCase()}`}
+                    label={`Formato: ${(
+                      fileMetadata.mimeType.replace(/^image\//i, '') ||
+                      fileMetadata.name.split('.').pop() ||
+                      'IMAGEN'
+                    ).toUpperCase()}`}
                     sx={{ bgcolor: DESIGN_TOKENS.colors.skyBlueSoft, color: DESIGN_TOKENS.colors.primaryBlue, fontSize: '0.72rem' }}
                   />
                 </Stack>

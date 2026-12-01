@@ -29,9 +29,7 @@ export async function analyzeXrayImage(params: {
   try {
     const response = await httpClient.post<XrayAnalysisResponse>('/xray/analyze', formData, {
       signal: params.signal,
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+      timeout: 95000,
     });
     return response.data;
   } catch (error) {

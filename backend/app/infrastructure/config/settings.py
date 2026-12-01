@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     app_env: str = "development"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origin_regex: str = ""
     database_url: str = ""
     db_host: str = ""
     db_port: int = 5432
@@ -77,11 +78,19 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [
-            origin.strip()
-            for origin in self.cors_origins.split(",")
-            if origin.strip()
-        ]
+        raw_items = (
+            self.cors_origins.replace(";", ",")
+            .replace("\n", ",")
+            .split(",")
+        )
+        normalized: list[str] = []
+        seen: set[str] = set()
+        for raw in raw_items:
+            origin = raw.strip().strip('"').strip("'").rstrip("/")
+            if origin and origin not in seen:
+                seen.add(origin)
+                normalized.append(origin)
+        return normalized
 
 
 @lru_cache

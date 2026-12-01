@@ -105,7 +105,12 @@ export function XrayDropzone({
           }}
         />
 
+        <label htmlFor="xray-dropzone-file-input" style={{ display: 'none' }}>
+          Seleccionar imagen radiográfica
+        </label>
         <input
+          id="xray-dropzone-file-input"
+          name="xrayFile"
           ref={inputRef}
           type="file"
           aria-label="Seleccionar imagen radiográfica"

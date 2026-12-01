@@ -1,3 +1,11 @@
+import os
+
+# Keep OpenMP/BLAS thread pools minimal to avoid RAM spikes in constrained containers (e.g. Render)
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -31,15 +39,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         window_seconds=60,
     )
 
+    cors_origin_regex = runtime_settings.cors_origin_regex.strip() or None
     app.add_middleware(
         CORSMiddleware,
         allow_origins=runtime_settings.cors_origins_list,
+        allow_origin_regex=cors_origin_regex,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
+        allow_methods=["GET", "POST", "OPTIONS", "HEAD"],
+        allow_headers=[
+            "Content-Type",
+            "Accept",
+            "Origin",
+            "X-Requested-With",
+            "Cache-Control",
+            "Pragma",
+        ],
+        max_age=600,
     )
 
     register_exception_handlers(app)
+
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def root_status() -> dict[str, str]:
+        return {
+            "service": runtime_settings.app_name,
+            "version": runtime_settings.app_version,
+            "status": "ok",
+            "health": "/api/v1/health",
+        }
+
     app.include_router(api_v1_router, prefix="/api/v1")
 
     return app

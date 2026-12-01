@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.application.use_cases.xray_use_cases import (
     AnalyzeXrayUseCase,
@@ -91,7 +92,8 @@ async def analyze_xray(
         size_bytes=len(raw_bytes),
         raw_bytes=raw_bytes,
     )
-    result = use_case.execute(
+    result = await run_in_threadpool(
+        use_case.execute,
         payload=payload,
         xray_type_id=xray_type_id,
         age_value=age_value,

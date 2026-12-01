@@ -180,3 +180,4 @@ Actualizar el estado, responsable y evidencia de cada tarea durante su ejecució
 **URL del backend:** Local: `http://127.0.0.1:8000` (Render pendiente; restricción `512 MB` RAM de Render Free documentada en `docs/DEMO_GUIDE.md`)
 **Repositorio:** https://github.com/fauriorrego-create/SENOVA-SALUD.git
 **Observaciones:** Se canceló el entrenamiento propio en Google Colab/Kaggle; el cuaderno y scripts previos se conservan solo como evidencia técnica reutilizable. Todo el sistema opera unificado en Python `3.14.8` con ambos módulos integrados de principio a fin y listos para las dos presentaciones académicas (ver `docs/DEMO_GUIDE.md`).
+

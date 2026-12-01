@@ -227,10 +227,13 @@ export function useXrayWorkspace() {
       previewUrlRef.current = candidateUrl;
       setFile(incomingFile);
       setPreviewUrl(candidateUrl);
+      const inferredMime =
+        incomingFile.type ||
+        (incomingFile.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
       setFileMetadata({
         name: incomingFile.name,
         sizeBytes: incomingFile.size,
-        mimeType: incomingFile.type,
+        mimeType: inferredMime,
         width: validation.dimensions.width,
         height: validation.dimensions.height,
       });
@@ -265,7 +268,8 @@ export function useXrayWorkspace() {
       setAnalysisError(null);
       try {
         const res = await fetch(samplePath);
-        if (!res.ok) {
+        const contentType = res.headers.get('content-type') ?? '';
+        if (!res.ok || (contentType && !contentType.toLowerCase().startsWith('image/'))) {
           throw new Error('No fue posible cargar la imagen pública de demostración.');
         }
         const blob = await res.blob();

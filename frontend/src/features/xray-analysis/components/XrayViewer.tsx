@@ -379,7 +379,12 @@ export function XrayViewer({
           bgcolor: DESIGN_TOKENS.colors.radiologyCanvas,
         }}
       >
+        <label htmlFor="xray-viewer-replace-input" style={{ display: 'none' }}>
+          Sustituir archivo de radiografía
+        </label>
         <input
+          id="xray-viewer-replace-input"
+          name="xrayReplaceFile"
           ref={replaceInputRef}
           type="file"
           aria-label="Sustituir archivo de radiografía"

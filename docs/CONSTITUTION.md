@@ -142,4 +142,3 @@ No se permitirán modificaciones fuera del alcance aprobado de Sanova sin autori
 - [x] Se verificó la coherencia entre los documentos SDD.
 - [x] La constitución fue revisada y aprobada por el equipo.
 
-**Estado:** Aprobado (prototipo académico integrado)

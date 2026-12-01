@@ -183,6 +183,14 @@ export function XrayAnalysisPage() {
 
       <Container maxWidth="xl" className="sanova-fade-in">
         <Stack spacing={3}>
+          {healthLoading && !isReachable && (
+            <StatusBanner
+              severity="info"
+              title="Conectando con el servidor de análisis..."
+              description="Verificando la disponibilidad del backend y del modelo radiográfico. En servidores en la nube el primer arranque puede tardar unos segundos."
+            />
+          )}
+
           {!healthLoading && !isReachable && (
             <StatusBanner
               severity="error"

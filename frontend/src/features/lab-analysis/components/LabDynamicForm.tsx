@@ -246,6 +246,7 @@ export function LabDynamicForm({
                         <Select
                           labelId="lab-age-unit-label"
                           id="lab-age-unit-select"
+                          name="labAgeUnit"
                           value={ageUnit}
                           label="Unidad edad"
                           onChange={(event) => onChangeAgeUnit?.(event.target.value as AgeUnit)}
@@ -270,6 +271,7 @@ export function LabDynamicForm({
                     <Select
                       labelId="lab-context-label"
                       id="lab-context-select"
+                      name="labContext"
                       value={selectedContext}
                       label="Contexto de referencia"
                       onChange={(event) => onSelectContext(event.target.value)}
@@ -458,6 +460,7 @@ export function LabDynamicForm({
                         <Select
                           labelId={`lab-unit-label-${parameter.id}`}
                           id={`lab-unit-${parameter.id}`}
+                          name={`labUnit-${parameter.id}`}
                           value={currentInput.unit}
                           label="Unidad"
                           onChange={(event) => onChangeUnit(parameter.id, event.target.value)}
