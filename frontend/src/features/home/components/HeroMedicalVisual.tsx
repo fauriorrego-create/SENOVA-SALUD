@@ -14,7 +14,7 @@ export function HeroMedicalVisual() {
           'linear-gradient(155deg, rgba(15, 39, 66, 0.92) 0%, rgba(9, 26, 46, 0.98) 100%)',
         boxShadow:
           '0 30px 70px -22px rgba(2, 10, 24, 0.85), 0 0 40px -12px rgba(56, 189, 248, 0.22)',
-        p: { xs: 2, sm: 2.75 },
+        p: { xs: 2, sm: 2.75, lg: 3 },
         overflow: 'hidden',
         transition: 'transform 260ms ease, border-color 260ms ease, box-shadow 260ms ease',
         '&:hover': {

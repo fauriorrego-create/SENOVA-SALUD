@@ -69,6 +69,10 @@ export const DESIGN_TOKENS = {
     glowTeal: '0 12px 30px -8px rgba(13, 148, 136, 0.46)',
     innerSoft: 'inset 0 1px 0 rgba(255, 255, 255, 0.85)',
   },
+  layout: {
+    navbarHeightMobile: 68,
+    navbarHeightDesktop: 76,
+  },
   radii: {
     sm: 8,
     md: 12,

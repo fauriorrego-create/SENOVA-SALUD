@@ -6,6 +6,7 @@ import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import LockClockOutlinedIcon from '@mui/icons-material/LockClockOutlined';
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
+import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import { Link as RouterLink } from 'react-router-dom';
 import { DESIGN_TOKENS } from '../../../app/tokens';
 import { HeroMedicalVisual } from './HeroMedicalVisual';
@@ -25,10 +26,14 @@ export function HeroSection() {
       sx={{
         position: 'relative',
         overflow: 'hidden',
+        minHeight: 'calc(100svh - var(--sanova-navbar-height, 76px))',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
         bgcolor: DESIGN_TOKENS.colors.deepNavy,
         color: '#FFFFFF',
-        pt: { xs: 6, sm: 8, md: 9.5 },
-        pb: { xs: 10, sm: 12, md: 13.5 },
+        pt: { xs: 4.5, sm: 6, md: 5, lg: 5.5 },
+        pb: { xs: 10, sm: 11, md: 10.5, lg: 11.5 },
         backgroundImage: DESIGN_TOKENS.gradients.hero,
       }}
     >
@@ -54,11 +59,11 @@ export function HeroSection() {
           position: 'absolute',
           top: -90,
           right: '8%',
-          width: 340,
-          height: 340,
+          width: 360,
+          height: 360,
           borderRadius: '50%',
           background: 'radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, transparent 68%)',
-          filter: 'blur(20px)',
+          filter: 'blur(22px)',
           pointerEvents: 'none',
         }}
       />
@@ -66,10 +71,10 @@ export function HeroSection() {
         aria-hidden="true"
         sx={{
           position: 'absolute',
-          bottom: 20,
+          bottom: 30,
           left: '-6%',
-          width: 320,
-          height: 320,
+          width: 340,
+          height: 340,
           borderRadius: '50%',
           background: 'radial-gradient(circle, rgba(16, 185, 129, 0.24) 0%, transparent 70%)',
           filter: 'blur(24px)',
@@ -87,7 +92,7 @@ export function HeroSection() {
           position: 'absolute',
           left: 0,
           right: 0,
-          bottom: 58,
+          bottom: 66,
           width: '100%',
           height: 76,
           opacity: 0.14,
@@ -111,10 +116,11 @@ export function HeroSection() {
         </defs>
       </Box>
 
-      <Container maxWidth="xl" sx={{ position: 'relative', zIndex: 1 }}>
-        <Grid container spacing={{ xs: 4.5, lg: 6 }} sx={{ alignItems: 'center' }}>
+      {/* Main vertically centered Hero content */}
+      <Container maxWidth="xl" sx={{ position: 'relative', zIndex: 1, my: 'auto' }}>
+        <Grid container spacing={{ xs: 4, md: 5, lg: 7 }} sx={{ alignItems: 'center' }}>
           <Grid size={{ xs: 12, lg: 6 }}>
-            <Stack spacing={3} className="sanova-fade-in">
+            <Stack spacing={{ xs: 2.5, md: 3 }} className="sanova-fade-in">
               <Chip
                 label="Plataforma académica de inteligencia artificial en salud"
                 size="small"
@@ -135,7 +141,12 @@ export function HeroSection() {
                 variant="h1"
                 component="h1"
                 sx={{
-                  fontSize: { xs: '2.25rem', sm: '2.95rem', md: '3.55rem' },
+                  fontSize: {
+                    xs: '2.2rem',
+                    sm: '2.85rem',
+                    md: '3.25rem',
+                    lg: 'clamp(2.85rem, 4vw, 3.75rem)',
+                  },
                   color: '#FFFFFF',
                 }}
               >
@@ -156,8 +167,8 @@ export function HeroSection() {
                 variant="subtitle1"
                 sx={{
                   color: 'rgba(241, 245, 249, 0.90)',
-                  fontSize: { xs: '1.02rem', md: '1.14rem' },
-                  maxWidth: 600,
+                  fontSize: { xs: '1rem', md: '1.1rem', lg: '1.15rem' },
+                  maxWidth: 610,
                 }}
               >
                 Sanova apoya el análisis orientativo de radiografías de tórax y resultados de
@@ -167,10 +178,10 @@ export function HeroSection() {
 
               <Box
                 sx={{
-                  p: 1.75,
+                  p: { xs: 1.65, md: 1.85 },
                   borderRadius: '16px',
-                  bgcolor: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid rgba(56, 189, 248, 0.22)',
+                  bgcolor: 'rgba(255, 255, 255, 0.055)',
+                  border: '1px solid rgba(56, 189, 248, 0.24)',
                   backdropFilter: 'blur(8px)',
                 }}
               >
@@ -225,7 +236,7 @@ export function HeroSection() {
                   startIcon={<MonitorHeartOutlinedIcon />}
                   endIcon={<ArrowForwardRoundedIcon />}
                   sx={{
-                    py: 1.55,
+                    py: 1.5,
                     px: 3.25,
                     boxShadow: DESIGN_TOKENS.shadows.glowBlue,
                   }}
@@ -241,7 +252,7 @@ export function HeroSection() {
                   startIcon={<BiotechOutlinedIcon />}
                   endIcon={<ArrowForwardRoundedIcon />}
                   sx={{
-                    py: 1.55,
+                    py: 1.5,
                     px: 3.25,
                     boxShadow: DESIGN_TOKENS.shadows.glowTeal,
                   }}
@@ -252,7 +263,7 @@ export function HeroSection() {
 
               <Stack
                 direction={{ xs: 'column', sm: 'row' }}
-                spacing={{ xs: 1.25, sm: 2.5 }}
+                spacing={{ xs: 1.2, sm: 2.5 }}
                 sx={{
                   pt: 2,
                   borderTop: '1px solid rgba(56, 189, 248, 0.22)',
@@ -301,6 +312,42 @@ export function HeroSection() {
         </Grid>
       </Container>
 
+      {/* Discreet animated scroll-down indicator */}
+      <Box
+        component="a"
+        href="#modulos-principales"
+        aria-label="Desplazarse hacia los módulos de análisis"
+        sx={{
+          position: 'absolute',
+          left: '50%',
+          bottom: { xs: 44, md: 58 },
+          transform: 'translateX(-50%)',
+          zIndex: 2,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 38,
+          height: 38,
+          borderRadius: '999px',
+          bgcolor: 'rgba(15, 39, 66, 0.56)',
+          border: '1px solid rgba(56, 189, 248, 0.38)',
+          color: '#E0F2FE',
+          backdropFilter: 'blur(8px)',
+          textDecoration: 'none',
+          transition: 'background-color 200ms ease, border-color 200ms ease, color 200ms ease',
+          '&:hover': {
+            bgcolor: 'rgba(56, 189, 248, 0.22)',
+            borderColor: DESIGN_TOKENS.colors.skyBlue,
+            color: '#FFFFFF',
+          },
+          '& .sanova-scroll-chevron': {
+            animation: 'sanovaBounceSoft 2.1s ease-in-out infinite',
+          },
+        }}
+      >
+        <KeyboardArrowDownRoundedIcon className="sanova-scroll-chevron" fontSize="small" />
+      </Box>
+
       {/* Smooth organic curve transition into Section 2 */}
       <Box
         component="svg"
@@ -313,7 +360,7 @@ export function HeroSection() {
           right: 0,
           bottom: -1,
           width: '100%',
-          height: { xs: 36, md: 58 },
+          height: { xs: 34, md: 50 },
           display: 'block',
           pointerEvents: 'none',
         }}

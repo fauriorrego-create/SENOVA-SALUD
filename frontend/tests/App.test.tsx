@@ -1,5 +1,5 @@
 import { CssBaseline, ThemeProvider } from '@mui/material';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,12 +48,17 @@ describe('Sanova platform navigation, design system, and landing page', () => {
     });
   });
 
-  it('renders the redesigned Sanova landing page with differentiated availability status and no internal task IDs', async () => {
-    const user = userEvent.setup();
+  it('renders the redesigned Sanova landing page cleanly without navbar status badge while running internal health checks', async () => {
     const { container } = renderAppAt('/');
 
-    const statusChip = await screen.findByText(/Parcialmente disponible/i);
-    expect(statusChip).toBeInTheDocument();
+    // Internal availability check continues running silently without rendering a navbar status chip
+    await waitFor(() => {
+      expect(healthService.getSystemHealth).toHaveBeenCalled();
+    });
+    expect(
+      screen.queryByText(/Sistema operativo|Parcialmente disponible|Sistema no disponible/i)
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Disponibilidad de componentes/i)).not.toBeInTheDocument();
 
     expect(
       screen.getByRole('heading', {
@@ -76,15 +81,6 @@ describe('Sanova platform navigation, design system, and landing page', () => {
 
     // Ensure no internal task codes or internal architecture labels leak to end users
     expect(container.textContent).not.toMatch(/\bT0[1-9]\b|\bT[1-3]\d\b|Feature Architecture/i);
-
-    // Open differentiated subsystem popover and verify all 5 individual status rows
-    await user.click(statusChip);
-    expect(await screen.findByText(/Disponibilidad de componentes/i)).toBeInTheDocument();
-    expect(screen.getByText(/^API REST$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Base de datos$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Reglas de laboratorio$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Modelo ML laboratorio$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Modelo DL radiografías$/i)).toBeInTheDocument();
   });
 
   it('navigates between Home, X-ray analysis, and Laboratory analysis with active route state', async () => {

@@ -37,7 +37,7 @@ export function AppFooter() {
         <Grid container spacing={3.5}>
           <Grid size={{ xs: 12, md: 4 }}>
             <Stack spacing={2.25}>
-              <SanovaLogo variant="light" showTagline />
+              <SanovaLogo variant="light" showTagline size="lg" />
               <Typography variant="body2" sx={{ color: 'rgba(226, 232, 240, 0.84)', maxWidth: 360 }}>
                 Prototipo académico web del sector salud para el apoyo orientativo al análisis de
                 radiografías y resultados de laboratorio mediante Deep Learning, visión artificial,

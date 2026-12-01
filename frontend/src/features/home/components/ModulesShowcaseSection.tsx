@@ -192,8 +192,10 @@ export function ModulesShowcaseSection() {
 
   return (
     <Box
+      id="modulos-principales"
       component="section"
       sx={{
+        scrollMarginTop: 'var(--sanova-navbar-height, 76px)',
         position: 'relative',
         overflow: 'hidden',
         pt: { xs: 6, md: 8.5 },

@@ -118,14 +118,24 @@ export const sanovaTheme = createTheme({
           '0%, 100%': { transform: 'translateY(0px)' },
           '50%': { transform: 'translateY(-6px)' },
         },
+        '@keyframes sanovaBounceSoft': {
+          '0%, 100%': { transform: 'translateY(0px)', opacity: 0.72 },
+          '50%': { transform: 'translateY(6px)', opacity: 1 },
+        },
+        ':root': {
+          '--sanova-navbar-height': '68px',
+          '@media (min-width: 900px)': {
+            '--sanova-navbar-height': '76px',
+          },
+        },
         html: {
           scrollBehavior: 'smooth',
-          overflowX: 'hidden',
+          overflowX: 'clip',
         },
         body: {
           backgroundColor: colors.background,
           color: colors.textPrimary,
-          overflowX: 'hidden',
+          overflowX: 'clip',
           WebkitFontSmoothing: 'antialiased',
           MozOsxFontSmoothing: 'grayscale',
         },

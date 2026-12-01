@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
-import type { ChangeEvent, PointerEvent, WheelEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, PointerEvent } from 'react';
 import {
   Box,
+  type BoxProps,
   Chip,
   Dialog,
   DialogContent,
@@ -54,6 +55,33 @@ const TOOLBAR_ICON_SX = {
     borderColor: 'rgba(148, 163, 184, 0.10)',
   },
 } as const;
+
+interface WheelCaptureBoxProps extends BoxProps {
+  onNativeWheel: (event: WheelEvent) => void;
+}
+
+/**
+ * Registra la rueda con { passive: false } para que preventDefault() funcione
+ * y el zoom no desplace la página. React registra onWheel como pasivo.
+ */
+function WheelCaptureBox({ onNativeWheel, ...boxProps }: WheelCaptureBoxProps) {
+  const elementRef = useRef<HTMLDivElement | null>(null);
+  const handlerRef = useRef(onNativeWheel);
+
+  useEffect(() => {
+    handlerRef.current = onNativeWheel;
+  });
+
+  useEffect(() => {
+    const element = elementRef.current;
+    if (!element) return;
+    const listener = (event: WheelEvent) => handlerRef.current(event);
+    element.addEventListener('wheel', listener, { passive: false });
+    return () => element.removeEventListener('wheel', listener);
+  }, []);
+
+  return <Box ref={elementRef} {...boxProps} />;
+}
 
 export function XrayViewer({
   previewUrl,
@@ -121,7 +149,7 @@ export function XrayViewer({
     setIsPanning(false);
   };
 
-  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
+  const handleWheel = (event: WheelEvent) => {
     if (!event.ctrlKey && Math.abs(event.deltaY) < 4) return;
     event.preventDefault();
     if (event.deltaY < 0) {
@@ -141,12 +169,12 @@ export function XrayViewer({
   };
 
   const renderCanvas = (heightValue: number | string | Record<string, number | string>) => (
-    <Box
+    <WheelCaptureBox
+      onNativeWheel={handleWheel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
-      onWheel={handleWheel}
       data-testid="xray-viewer-canvas"
       sx={{
         position: 'relative',
@@ -196,7 +224,7 @@ export function XrayViewer({
           }}
         />
       )}
-    </Box>
+    </WheelCaptureBox>
   );
 
   const renderToolbar = (inModal = false) => (
