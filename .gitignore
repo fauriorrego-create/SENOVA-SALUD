@@ -29,6 +29,7 @@ machine_learning/datasets/**
 !machine_learning/datasets/.gitkeep
 machine_learning/models/**
 !machine_learning/models/.gitkeep
+backend/model_artifacts/
 *.pt
 *.pth
 *.onnx
