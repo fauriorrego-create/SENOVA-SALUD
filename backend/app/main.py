@@ -40,6 +40,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     cors_origin_regex = runtime_settings.cors_origin_regex.strip() or None
+    if cors_origin_regex is None and not runtime_settings.is_production:
+        # Allow local Vite fallback ports (5173, 5174, ...) in development only
+        cors_origin_regex = r"^https?://(localhost|127\.0\.0\.1):517\d$"
     app.add_middleware(
         CORSMiddleware,
         allow_origins=runtime_settings.cors_origins_list,

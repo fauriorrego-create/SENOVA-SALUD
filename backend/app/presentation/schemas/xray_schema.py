@@ -44,6 +44,15 @@ class XrayFindingResponse(CamelSchema):
     )
 
 
+class XrayValidationResponse(CamelSchema):
+    valid: bool = Field(..., description="Indica si la imagen cumple validación de radiografía frontal de tórax.")
+    width: int | None = Field(default=None, description="Ancho de la imagen validada en píxeles.")
+    height: int | None = Field(default=None, description="Alto de la imagen validada en píxeles.")
+    format: str | None = Field(default=None, description="Formato detectado (JPEG o PNG).")
+    code: str | None = Field(default=None, description="Código de resultado o rechazo de validación.")
+    message: str = Field(..., description="Mensaje descriptivo de la validación.")
+
+
 class XrayAnalysisResponse(CamelSchema):
     xray_type: str = Field(..., description="Tipo de radiografía analizada.")
     findings: list[XrayFindingResponse] = Field(..., description="Hallazgos orientativos evaluados.")

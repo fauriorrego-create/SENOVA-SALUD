@@ -31,6 +31,22 @@ class InvalidInputError(SanovaDomainError):
         )
 
 
+class InvalidRadiographError(SanovaDomainError):
+    """Raised when an uploaded image does not correspond to a valid frontal chest radiograph."""
+
+    def __init__(
+        self,
+        message: str,
+        details: dict[str, object] | list[object] | None = None,
+    ) -> None:
+        super().__init__(
+            code="NOT_A_CHEST_XRAY",
+            message=message,
+            status_code=422,
+            details=details,
+        )
+
+
 class UnsupportedMediaError(SanovaDomainError):
     """Raised when an uploaded image format or content signature is not supported."""
 

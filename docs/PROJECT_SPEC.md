@@ -294,3 +294,4 @@ Obtener una aplicación web funcional del sector salud que permita analizar radi
 | 1.7 | 2026-11-26 | Aprobación para fase de preparación y registro de relaciones pendientes en T12. | Equipo Sanova |
 | 1.8 | 2026-11-26 | Integración de DenseNet-121 preentrenado, reglas de laboratorio y demo ML controlada. | Equipo Sanova |
 | 1.9 | 2026-11-26 | Cobertura de 5 grupos poblacionales (`74` referencias, `4` tipos RX con control pediátrico/neonatal) y rediseño visual integral. | Equipo Sanova |
+| 2.0 | 2026-12-02 | Validador estricto de radiografías de tórax en 2 capas (cromaticidad/anatomía OpenCV + OOD BatchNorm en DenseNet-121; `POST /api/v1/xray/validate`) y carga/autocompletado de exámenes de laboratorio en memoria (`POST /api/v1/lab-results/extract` con PDF/TXT/CSV + OCR local `tesseract.js`). | Equipo Sanova |

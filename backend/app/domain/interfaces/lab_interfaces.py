@@ -31,3 +31,16 @@ class LabMLInferenceService(ABC):
         age_years: int | None,
     ) -> LabMLAssessment | None:
         """Return experimental continuous ML output when in-domain, or None without disrupting rules."""
+
+
+class LabDocumentTextExtractor(ABC):
+    """Domain contract for extracting temporary raw text from uploaded PDF/TXT/CSV lab documents."""
+
+    @abstractmethod
+    def extract_text(
+        self,
+        filename: str,
+        content_type: str,
+        raw_bytes: bytes,
+    ) -> tuple[str, str]:
+        """Return `(extracted_text, source_type)` strictly in memory without persisting files."""

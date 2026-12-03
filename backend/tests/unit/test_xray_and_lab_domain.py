@@ -444,7 +444,14 @@ def test_safe_xray_inference_adapter_verifies_sha256_and_maps_four_approved_find
     repo_root = Path(__file__).resolve().parents[3]
     manifest_path = repo_root / "docs" / "models" / "xray_txrv_densenet121_v1.0.0_manifest.json"
     artifact_dir = repo_root / "machine_learning" / "models"
-    if manifest_path.is_file() and (artifact_dir / "xray_model_v1.0.0.pt").is_file():
+    demo_sample = repo_root / "frontend" / "public" / "demo-xrays" / "sample_chest_xray_01.png"
+    if (
+        manifest_path.is_file()
+        and (artifact_dir / "xray_model_v1.0.0.pt").is_file()
+        and demo_sample.is_file()
+    ):
+        from app.domain.exceptions.domain_exceptions import InvalidRadiographError
+
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         adapter = SafeXrayInferenceAdapter(
             model_path=str(artifact_dir),
@@ -453,24 +460,22 @@ def test_safe_xray_inference_adapter_verifies_sha256_and_maps_four_approved_find
         assert adapter.is_available() is True
 
         processor = PillowXrayImageProcessor(max_upload_size_mb=10)
-        raw = _make_png_bytes(256, 256)
+        raw = demo_sample.read_bytes()
         validated = processor.validate_and_sanitize(
             XrayImagePayload(
-                filename="unit_chest.png",
+                filename=demo_sample.name,
                 content_type="image/png",
                 size_bytes=len(raw),
                 raw_bytes=raw,
             )
         )
-        result = adapter.predict(
-            image=validated,
-            xray_type=XrayType(
-                id=1,
-                name="Radiografía de tórax PA (adultos)",
-                description="Fixture",
-                status="active",
-            ),
+        xray_type = XrayType(
+            id=1,
+            name="Radiografía de tórax PA (adultos)",
+            description="Fixture",
+            status="active",
         )
+        result = adapter.predict(image=validated, xray_type=xray_type)
         assert len(result.findings) == 4
         assert {f.id for f in result.findings} == {
             "pneumonia",
@@ -480,6 +485,21 @@ def test_safe_xray_inference_adapter_verifies_sha256_and_maps_four_approved_find
         }
         assert all(f.is_calibrated_probability is False for f in result.findings)
         assert all(0.0 <= f.score <= 1.0 for f in result.findings)
+
+        # Stage-2 DenseNet-121 BatchNorm manifold OOD gate must block non-chest grayscale images
+        flat_raw = _make_png_bytes(256, 256)
+        flat_validated = processor.validate_and_sanitize(
+            XrayImagePayload(
+                filename="not_chest.png",
+                content_type="image/png",
+                size_bytes=len(flat_raw),
+                raw_bytes=flat_raw,
+            )
+        )
+        with pytest.raises(InvalidRadiographError) as ood_exc:
+            adapter.predict(image=flat_validated, xray_type=xray_type)
+        assert ood_exc.value.code == "NOT_A_CHEST_XRAY"
+        assert ood_exc.value.status_code == 422
 
 
 def test_population_group_classification_covers_all_five_groups_and_validates_bounds() -> None:
@@ -509,3 +529,173 @@ def test_population_group_classification_covers_all_five_groups_and_validates_bo
         resolve_age_profile(age_value=120, age_unit="years")
     with pytest.raises(InvalidInputError):
         resolve_age_profile(age_value=5, age_unit="weeks")
+
+
+def test_chest_xray_domain_validator_accepts_real_chest_and_rejects_portraits_and_bw_landscapes() -> None:
+    import cv2
+    import numpy as np
+
+    from app.domain.exceptions.domain_exceptions import InvalidRadiographError
+    from app.infrastructure.imaging.chest_xray_validator import (
+        OpenCVChestXrayDomainValidator,
+    )
+
+    processor = PillowXrayImageProcessor(max_upload_size_mb=10)
+    validator = OpenCVChestXrayDomainValidator()
+
+    def _to_validated(bgr: np.ndarray, name: str = "img.png"):
+        ok, buf = cv2.imencode(".png", bgr)
+        assert ok
+        raw = buf.tobytes()
+        return processor.validate_and_sanitize(
+            XrayImagePayload(filename=name, content_type="image/png", size_bytes=len(raw), raw_bytes=raw)
+        )
+
+    # 1. Real PA chest radiographs (including blue-tinted lightbox film) MUST be accepted
+    repo_root = Path(__file__).resolve().parents[3]
+    for sample_name in ("sample_chest_xray_01.png", "sample_chest_xray_02.png"):
+        sample_path = repo_root / "frontend" / "public" / "demo-xrays" / sample_name
+        raw = sample_path.read_bytes()
+        validated = processor.validate_and_sanitize(
+            XrayImagePayload(filename=sample_name, content_type="image/png", size_bytes=len(raw), raw_bytes=raw)
+        )
+        validator.validate_chest_radiograph(validated)
+
+    # 2. Color portrait of a dark-skinned person -> REJECTED
+    portrait_color = np.full((512, 512, 3), (185, 195, 205), dtype=np.uint8)
+    cv2.ellipse(portrait_color, (256, 210), (90, 115), 0, 0, 360, (38, 52, 78), -1)
+    cv2.ellipse(portrait_color, (256, 440), (165, 140), 0, 0, 360, (30, 35, 95), -1)
+    with pytest.raises(InvalidRadiographError):
+        validator.validate_chest_radiograph(_to_validated(portrait_color, "persona_color.png"))
+
+    # 3. Black-and-white portrait of a dark-skinned person -> REJECTED
+    portrait_bw = cv2.cvtColor(cv2.cvtColor(portrait_color, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    with pytest.raises(InvalidRadiographError):
+        validator.validate_chest_radiograph(_to_validated(portrait_bw, "persona_bn.png"))
+
+    # 4. Black-and-white landscape (bright sky + horizon + dark mountains/terrain) -> REJECTED
+    land = np.zeros((512, 512), dtype=np.uint8)
+    for y in range(250):
+        land[y, :] = int(230 - y * 0.25)
+    pts = np.array([[0, 250], [90, 185], [180, 235], [290, 165], [400, 220], [512, 195], [512, 512], [0, 512]])
+    cv2.fillPoly(land, [pts], 75)
+    land[340:, :] = 48
+    with pytest.raises(InvalidRadiographError):
+        validator.validate_chest_radiograph(_to_validated(cv2.cvtColor(land, cv2.COLOR_GRAY2BGR), "paisaje_bn.png"))
+
+    # 5. Document screenshot -> REJECTED
+    doc = np.full((512, 512), 248, dtype=np.uint8)
+    for y in range(40, 460, 28):
+        cv2.putText(doc, "LABORATORIO CLINICO 14.2 g/dL", (24, y), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 20, 1)
+    with pytest.raises(InvalidRadiographError):
+        validator.validate_chest_radiograph(_to_validated(cv2.cvtColor(doc, cv2.COLOR_GRAY2BGR), "doc.png"))
+
+
+def test_lab_document_parser_extracts_cbc_and_metabolic_normalizing_units_and_ignoring_distractors() -> None:
+    from app.domain.services.lab_document_parser import parse_lab_document_text
+    from app.infrastructure.database.seed_catalogs import LAB_TESTS_SEED
+    from app.infrastructure.documents.lab_document_extractor import InMemoryLabDocumentExtractor
+
+    # Build pure-domain LabTest objects matching the real verified seed catalog
+    catalog_tests: list[LabTest] = []
+    param_id = 1
+    for test_idx, seed in enumerate(LAB_TESTS_SEED, start=1):
+        contexts: list[str] = []
+        params: list[LabParameter] = []
+        for p_seed in seed.parameters:
+            ranges = []
+            for r_idx, r_seed in enumerate(p_seed.ranges, start=1):
+                if r_seed.context not in contexts:
+                    contexts.append(r_seed.context)
+                ranges.append(
+                    ReferenceRange(
+                        id=r_idx,
+                        parameter_id=param_id,
+                        min_value=r_seed.min_value,
+                        max_value=r_seed.max_value,
+                        context=r_seed.context,
+                        source=r_seed.source,
+                        version=r_seed.version,
+                        methodology_note=r_seed.methodology_note,
+                    )
+                )
+            params.append(
+                LabParameter(
+                    id=param_id,
+                    lab_test_id=test_idx,
+                    name=p_seed.name,
+                    unit=p_seed.unit,
+                    allowed_units=(p_seed.unit,),
+                    required=True,
+                    allow_negative=False,
+                    status="active",
+                    reference_ranges=tuple(ranges),
+                )
+            )
+            param_id += 1
+        catalog_tests.append(
+            LabTest(
+                id=test_idx,
+                name=seed.name,
+                description=seed.description,
+                status="active",
+                contexts=tuple(contexts),
+                parameters=tuple(params),
+                code=seed.code,
+                supports_age_context=True,
+            )
+        )
+
+    # 1. Colombian Hemograma with /mm3 unit conversions + HbA1c/VPM distractors
+    cbc_text = """
+    LABORATORIO CLINICO DEMO
+    Paciente: OMITIDO  Edad: 34 años  Sexo: Femenino
+    Hemoglobina glicosilada HbA1c: 5.4 %
+    Hemoglobina: 13,6 g/dL  (Ref: 12.0 - 16.0)
+    Recuento de eritrocitos: 4.650.000 /uL
+    Leucocitos: 7.800 /mm3
+    Plaquetas: 245.000 /mm3
+    Volumen plaquetario medio (VPM): 9.5 fL
+    Hematocrito: 40,8 %
+    """
+    cbc_res = parse_lab_document_text(cbc_text, catalog_tests, source_type="pdf")
+    assert cbc_res.detected_test_id == 1
+    assert cbc_res.detected_age_value == 34
+    assert cbc_res.detected_age_unit == "years"
+    assert cbc_res.detected_context == "Adulto femenino"
+    values_cbc = {item.parameter_name: item.value for item in cbc_res.extracted_parameters}
+    assert values_cbc["Hemoglobina"] == 13.6
+    assert values_cbc["Glóbulos rojos"] == 4.65
+    assert values_cbc["Glóbulos blancos"] == 7.8
+    assert values_cbc["Plaquetas"] == 245.0
+    assert values_cbc["Hematocrito"] == 40.8
+    assert not cbc_res.missing_required_parameters
+
+    # 2. Metabolic profile with HDL/LDL/urine-creatinine distractors + SI unit conversions
+    metab_text = """
+    Edad: 64 años   Sexo: Masculino   Muestra en ayunas
+    Glucosa en ayunas: 108 mg/dL
+    Colesterol HDL: 42 mg/dL
+    Colesterol LDL: 138 mg/dL
+    Colesterol total: 222 mg/dL
+    Trigliceridos: 185 mg/dL
+    Creatinina en orina: 115 mg/dL
+    Creatinina serica: 97.2 umol/L
+    """
+    metab_res = parse_lab_document_text(metab_text, catalog_tests, source_type="ocr_image")
+    assert metab_res.detected_test_id == 2
+    assert metab_res.detected_context == "Adulto mayor masculino (≥ 60 años, ayuno ≥ 8 h)"
+    values_metab = {item.parameter_name: item.value for item in metab_res.extracted_parameters}
+    assert values_metab["Glucosa en ayunas"] == 108.0
+    assert values_metab["Colesterol total"] == 222.0
+    assert values_metab["Triglicéridos"] == 185.0
+    assert values_metab["Creatinina sérica"] == pytest.approx(1.1, abs=0.02)
+
+    # 3. InMemoryLabDocumentExtractor handles TXT and rejects fake PDF magic bytes
+    extractor = InMemoryLabDocumentExtractor(max_upload_size_mb=10)
+    txt_out, src = extractor.extract_text("examen.txt", "text/plain", cbc_text.encode("utf-8"))
+    assert src == "text"
+    assert "Hemoglobina" in txt_out
+
+    with pytest.raises(UnsupportedMediaError):
+        extractor.extract_text("falso.pdf", "application/pdf", b"not-a-real-pdf")

@@ -19,6 +19,7 @@ import { MedicalDisclaimer } from '../../../shared/components/MedicalDisclaimer'
 import { StatusBanner } from '../../../shared/components/StatusBanner';
 import { useLabWorkspace } from '../hooks/useLabWorkspace';
 import { LabTestSelector } from '../components/LabTestSelector';
+import { LabDocumentUploadCard } from '../components/LabDocumentUploadCard';
 import { LabDynamicForm } from '../components/LabDynamicForm';
 import { LabResultsPanel } from '../components/LabResultsPanel';
 import { LabAcademicMlDemoPanel } from '../components/LabAcademicMlDemoPanel';
@@ -59,6 +60,14 @@ export function LabAnalysisPage() {
     submitAnalysis,
     runAcademicMlDemo,
     runDeterministicRulesDemo,
+    extractingDocument,
+    extractionProgress,
+    extractionProgressPercent,
+    extractionResult,
+    extractionError,
+    extractedFileName,
+    uploadLabDocument,
+    clearExtraction,
     refreshAll,
   } = useLabWorkspace();
 
@@ -217,6 +226,20 @@ export function LabAnalysisPage() {
             <Grid container spacing={3} sx={{ alignItems: 'flex-start' }}>
               <Grid size={{ xs: 12, lg: 7 }}>
                 <Stack spacing={3}>
+                  <LabDocumentUploadCard
+                    disabled={!isReachable || status === 'processing'}
+                    isExtracting={extractingDocument}
+                    progressLabel={extractionProgress}
+                    progressPercent={extractionProgressPercent}
+                    extractedFileName={extractedFileName}
+                    extractionResult={extractionResult}
+                    extractionError={extractionError}
+                    onUploadFile={(file) => {
+                      void uploadLabDocument(file);
+                    }}
+                    onClearExtraction={clearExtraction}
+                  />
+
                   <LabTestSelector
                     tests={tests}
                     selectedTestId={selectedTestId}

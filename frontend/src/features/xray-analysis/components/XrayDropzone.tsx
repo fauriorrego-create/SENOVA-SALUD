@@ -166,7 +166,7 @@ export function XrayDropzone({
           </Button>
 
           <Stack direction="row" sx={{ flexWrap: 'wrap', justifyContent: 'center', gap: 1, pt: 0.5 }}>
-            {['Formatos: JPG / PNG', 'Tamaño máximo: 10 MB', 'Resolución: 64 a 8192 px'].map((text) => (
+            {['Solo radiografía de tórax (escala de grises)', 'Formatos: JPG / PNG', 'Tamaño máximo: 10 MB'].map((text) => (
               <Chip
                 key={text}
                 label={text}

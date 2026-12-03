@@ -8,12 +8,15 @@ import {
 } from '../../../shared/utils/populationGroup';
 import {
   analyzeLabResults,
+  extractLabDocument,
   fetchLabTestDetail,
   fetchLabTests,
 } from '../services/labService';
+import { extractTextFromLabImage } from '../services/labOcrService';
 import type {
   LabAcademicDemoPreset,
   LabAnalysisResponse,
+  LabDocumentExtractionResponse,
   LabParameterInputValue,
   LabRulesDemoPreset,
   LabTestDetail,
@@ -59,13 +62,22 @@ export function useLabWorkspace() {
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [activeDemoPresetId, setActiveDemoPresetId] = useState<string | null>(null);
 
+  const [extractingDocument, setExtractingDocument] = useState<boolean>(false);
+  const [extractionProgress, setExtractionProgress] = useState<string | null>(null);
+  const [extractionProgressPercent, setExtractionProgressPercent] = useState<number | null>(null);
+  const [extractionResult, setExtractionResult] = useState<LabDocumentExtractionResponse | null>(null);
+  const [extractionError, setExtractionError] = useState<string | null>(null);
+  const [extractedFileName, setExtractedFileName] = useState<string | null>(null);
+
   const detailAbortRef = useRef<AbortController | null>(null);
   const analyzeAbortRef = useRef<AbortController | null>(null);
+  const extractAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
       detailAbortRef.current?.abort();
       analyzeAbortRef.current?.abort();
+      extractAbortRef.current?.abort();
     };
   }, []);
 
@@ -99,6 +111,8 @@ export function useLabWorkspace() {
     }
   }, []);
 
+  const isDatabaseOperational = health?.database.status === 'operational';
+
   useEffect(() => {
     if (!isReachable) {
       setTests([]);
@@ -106,10 +120,21 @@ export function useLabWorkspace() {
       setSelectedTestId(null);
       return;
     }
+    if (!isDatabaseOperational) {
+      setTests([]);
+      setTestDetail(null);
+      setSelectedTestId(null);
+      setCatalogError(
+        health?.database.detail ||
+          'El catálogo de pruebas de laboratorio requiere conexión activa con la base de datos PostgreSQL (Supabase).'
+      );
+      setStatus('service_unavailable');
+      return;
+    }
     const controller = new AbortController();
     void loadCatalog(controller.signal);
     return () => controller.abort();
-  }, [isReachable, loadCatalog]);
+  }, [health?.database.detail, isDatabaseOperational, isReachable, loadCatalog]);
 
   const selectTest = useCallback(async (testId: number) => {
     detailAbortRef.current?.abort();
@@ -251,6 +276,7 @@ export function useLabWorkspace() {
   const resetWorkspace = useCallback(() => {
     detailAbortRef.current?.abort();
     analyzeAbortRef.current?.abort();
+    extractAbortRef.current?.abort();
     setSelectedTestId(null);
     setTestDetail(null);
     setSelectedContext('');
@@ -263,8 +289,17 @@ export function useLabWorkspace() {
     setAnalysisError(null);
     setAnalysisResult(null);
     setActiveDemoPresetId(null);
+    setExtractionResult(null);
+    setExtractionError(null);
+    setExtractedFileName(null);
     setStatus(tests.length > 0 ? 'idle' : 'service_unavailable');
   }, [tests.length]);
+
+  const clearExtraction = useCallback(() => {
+    setExtractionResult(null);
+    setExtractionError(null);
+    setExtractedFileName(null);
+  }, []);
 
   const isLabServiceOperational =
     isReachable &&
@@ -552,12 +587,161 @@ export function useLabWorkspace() {
     [isLabMlDemoOperational, testDetail, tests]
   );
 
+  const uploadLabDocument = useCallback(
+    async (file: File) => {
+      if (!isReachable || tests.length === 0) {
+        setExtractionError(
+          'El servidor de laboratorio aún no está disponible para procesar documentos.'
+        );
+        return;
+      }
+
+      const maxBytes = 10 * 1024 * 1024;
+      if (file.size === 0) {
+        setExtractionError('El archivo seleccionado está vacío.');
+        return;
+      }
+      if (file.size > maxBytes) {
+        setExtractionError('El archivo supera el límite máximo permitido de 10 MB.');
+        return;
+      }
+
+      const lowerName = file.name.toLowerCase();
+      const lowerMime = (file.type || '').toLowerCase();
+      const isImage =
+        lowerMime.startsWith('image/') ||
+        lowerName.endsWith('.jpg') ||
+        lowerName.endsWith('.jpeg') ||
+        lowerName.endsWith('.png') ||
+        lowerName.endsWith('.webp');
+      const isPdfOrText =
+        lowerMime === 'application/pdf' ||
+        lowerMime === 'text/plain' ||
+        lowerMime === 'text/csv' ||
+        lowerName.endsWith('.pdf') ||
+        lowerName.endsWith('.txt') ||
+        lowerName.endsWith('.csv');
+
+      if (!isImage && !isPdfOrText) {
+        setExtractionError(
+          'Formato no admitido. Cargue un reporte de laboratorio en PDF, imagen (JPG/PNG) o texto (TXT/CSV).'
+        );
+        return;
+      }
+
+      extractAbortRef.current?.abort();
+      detailAbortRef.current?.abort();
+      analyzeAbortRef.current?.abort();
+      const controller = new AbortController();
+      extractAbortRef.current = controller;
+
+      setExtractingDocument(true);
+      setExtractionError(null);
+      setExtractionResult(null);
+      setExtractedFileName(file.name);
+      setExtractionProgressPercent(isImage ? 5 : null);
+      setExtractionProgress(
+        isImage
+          ? 'Iniciando reconocimiento óptico local (OCR) sobre la imagen...'
+          : 'Extrayendo resultados del documento en el servidor...'
+      );
+
+      try {
+        let extracted: LabDocumentExtractionResponse;
+        if (isImage) {
+          const ocrText = await extractTextFromLabImage(file, (pct, label) => {
+            setExtractionProgressPercent(pct);
+            setExtractionProgress(label);
+          });
+          setExtractionProgressPercent(null);
+          setExtractionProgress('Interpretando parámetros clínicos en el servidor...');
+          extracted = await extractLabDocument({
+            rawText: ocrText,
+            labTestId: selectedTestId,
+            signal: controller.signal,
+          });
+        } else {
+          extracted = await extractLabDocument({
+            file,
+            labTestId: selectedTestId,
+            signal: controller.signal,
+          });
+        }
+
+        const targetTestId = extracted.detectedTestId ?? selectedTestId ?? tests[0]?.id ?? null;
+        if (!targetTestId) {
+          throw new Error('No se pudo asociar el documento con una prueba disponible en el catálogo.');
+        }
+
+        let activeDetail = testDetail;
+        if (!activeDetail || activeDetail.id !== targetTestId) {
+          setSelectedTestId(targetTestId);
+          setTestDetailLoading(true);
+          activeDetail = await fetchLabTestDetail(targetTestId, controller.signal);
+          setTestDetail(activeDetail);
+          setTestDetailLoading(false);
+        }
+
+        const nextInputs = buildInitialInputs(activeDetail);
+        const nextTouched: Record<number, boolean> = {};
+        for (const item of extracted.extractedParameters) {
+          if (nextInputs[item.parameterId]) {
+            nextInputs[item.parameterId] = {
+              rawValue: String(item.value),
+              unit: item.unit,
+            };
+            nextTouched[item.parameterId] = true;
+          }
+        }
+
+        const matchedContext =
+          extracted.detectedContext && activeDetail.contexts.includes(extracted.detectedContext)
+            ? extracted.detectedContext
+            : activeDetail.contexts.find(
+                (ctx) => ctx.toLowerCase().includes('adulto') && !ctx.toLowerCase().includes('mayor')
+              ) ??
+              activeDetail.contexts[0] ??
+              '';
+
+        setSelectedContext(matchedContext);
+        setInputs(nextInputs);
+        setTouchedFields(nextTouched);
+        if (extracted.detectedAgeValue !== null) {
+          setAgeYearsRaw(String(extracted.detectedAgeValue));
+          setAgeUnit(extracted.detectedAgeUnit ?? 'years');
+          setAgeTouched(true);
+        }
+        setSubmitAttempted(false);
+        setAnalysisResult(null);
+        setAnalysisError(null);
+        setActiveDemoPresetId(null);
+        setExtractionResult(extracted);
+        setStatus('ready');
+      } catch (err) {
+        setTestDetailLoading(false);
+        const apiErr = err instanceof ApiClientError ? err : null;
+        if (apiErr?.isCanceled) return;
+        setExtractionError(
+          apiErr?.message ||
+            (err instanceof Error
+              ? err.message
+              : 'No fue posible extraer los datos del examen cargado.')
+        );
+      } finally {
+        setExtractingDocument(false);
+        setExtractionProgress(null);
+        setExtractionProgressPercent(null);
+      }
+    },
+    [isReachable, selectedTestId, testDetail, tests]
+  );
+
   const refreshAll = useCallback(() => {
     refreshHealth();
-    if (isReachable) {
+    if (isReachable && isDatabaseOperational) {
       void loadCatalog();
     }
-  }, [isReachable, loadCatalog, refreshHealth]);
+  }, [isDatabaseOperational, isReachable, loadCatalog, refreshHealth]);
 
   return {
     health,
@@ -594,6 +778,14 @@ export function useLabWorkspace() {
     submitAnalysis,
     runAcademicMlDemo,
     runDeterministicRulesDemo,
+    extractingDocument,
+    extractionProgress,
+    extractionProgressPercent,
+    extractionResult,
+    extractionError,
+    extractedFileName,
+    uploadLabDocument,
+    clearExtraction,
     refreshAll,
   };
 }

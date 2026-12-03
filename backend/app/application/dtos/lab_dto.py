@@ -89,3 +89,30 @@ class LabAnalysisDTO:
     ml_assessment: LabMLAssessmentDTO | None = None
     population_group: str | None = None
     population_group_label: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedLabParameterDTO:
+    parameter_id: int
+    parameter_name: str
+    value: float
+    unit: str
+    raw_value: str
+    raw_unit: str | None = None
+    converted_unit: bool = False
+    conversion_note: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LabDocumentExtractionDTO:
+    detected_test_id: int | None
+    detected_test_name: str | None
+    detected_context: str | None
+    detected_age_value: int | None
+    detected_age_unit: str | None
+    detected_sex: str | None
+    detected_fasting: bool
+    extracted_parameters: list[ExtractedLabParameterDTO]
+    missing_required_parameters: list[str]
+    warnings: list[str]
+    source_type: str

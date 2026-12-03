@@ -140,3 +140,28 @@ export interface LabAnalysisResponse {
   populationGroup?: string | null;
   populationGroupLabel?: string | null;
 }
+
+export interface ExtractedLabParameter {
+  parameterId: number;
+  parameterName: string;
+  value: number;
+  unit: string;
+  rawValue: string;
+  rawUnit?: string | null;
+  convertedUnit: boolean;
+  conversionNote?: string | null;
+}
+
+export interface LabDocumentExtractionResponse {
+  detectedTestId: number | null;
+  detectedTestName: string | null;
+  detectedContext: string | null;
+  detectedAgeValue: number | null;
+  detectedAgeUnit: AgeUnit | null;
+  detectedSex: 'male' | 'female' | null;
+  detectedFasting: boolean;
+  extractedParameters: ExtractedLabParameter[];
+  missingRequiredParameters: string[];
+  warnings: string[];
+  sourceType: string;
+}

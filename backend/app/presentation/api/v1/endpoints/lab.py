@@ -1,21 +1,26 @@
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, File, Form, Path, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.application.use_cases.lab_use_cases import (
     AnalyzeLabResultsUseCase,
+    ExtractLabDocumentUseCase,
     GetLabTestDetailUseCase,
     ListLabTestsUseCase,
 )
 from app.domain.entities.lab import LabParameterInput
 from app.presentation.dependencies.lab_dependencies import (
     get_analyze_lab_results_use_case,
+    get_extract_lab_document_use_case,
     get_lab_test_detail_use_case,
     get_list_lab_tests_use_case,
 )
 from app.presentation.schemas.health_schema import ErrorResponse
 from app.presentation.schemas.lab_schema import (
+    ExtractedLabParameterResponse,
     LabAnalysisRequest,
     LabAnalysisResponse,
     LabAnalyzedParameterResponse,
+    LabDocumentExtractionResponse,
     LabMLAssessmentResponse,
     LabParameterResponse,
     LabReferenceRangeResponse,
@@ -188,4 +193,72 @@ def analyze_lab_results(
         ml_assessment=ml_response,
         population_group=result.population_group,
         population_group_label=result.population_group_label,
+    )
+
+
+@router.post(
+    "/extract",
+    response_model=LabDocumentExtractionResponse,
+    responses={
+        413: {"model": ErrorResponse, "description": "Archivo supera el tamaño máximo (10 MB)."},
+        415: {"model": ErrorResponse, "description": "Formato de archivo no admitido."},
+        422: {"model": ErrorResponse, "description": "Documento sin texto legible o sin parámetros compatibles."},
+        503: {"model": ErrorResponse, "description": "Catálogo o base de datos no disponibles."},
+    },
+    summary="Extraer automáticamente resultados desde un examen de laboratorio (PDF, TXT, CSV u OCR)",
+    description=(
+        "Procesa temporalmente en memoria un documento de laboratorio (PDF digital, TXT, CSV o texto "
+        "extraído por OCR local desde imagen), identifica el examen aplicable, normaliza unidades "
+        "y devuelve los valores estructurados para autocompletar el formulario sin almacenar datos personales."
+    ),
+)
+async def extract_lab_document(
+    file: UploadFile | None = File(
+        default=None,
+        description="Documento de resultados de laboratorio (PDF, TXT o CSV).",
+    ),
+    raw_text: str | None = Form(
+        default=None,
+        description="Texto sin procesar obtenido por OCR local en el navegador desde una imagen del examen.",
+    ),
+    lab_test_id: int | None = Form(
+        default=None,
+        gt=0,
+        description="Identificador opcional de la prueba actualmente seleccionada.",
+    ),
+    use_case: ExtractLabDocumentUseCase = Depends(get_extract_lab_document_use_case),
+) -> LabDocumentExtractionResponse:
+    raw_bytes = await file.read() if file is not None else None
+    result = await run_in_threadpool(
+        use_case.execute,
+        filename=file.filename if file is not None else None,
+        content_type=file.content_type if file is not None else None,
+        raw_bytes=raw_bytes,
+        raw_text=raw_text,
+        preferred_test_id=lab_test_id,
+    )
+    return LabDocumentExtractionResponse(
+        detected_test_id=result.detected_test_id,
+        detected_test_name=result.detected_test_name,
+        detected_context=result.detected_context,
+        detected_age_value=result.detected_age_value,
+        detected_age_unit=result.detected_age_unit,
+        detected_sex=result.detected_sex,
+        detected_fasting=result.detected_fasting,
+        extracted_parameters=[
+            ExtractedLabParameterResponse(
+                parameter_id=item.parameter_id,
+                parameter_name=item.parameter_name,
+                value=item.value,
+                unit=item.unit,
+                raw_value=item.raw_value,
+                raw_unit=item.raw_unit,
+                converted_unit=item.converted_unit,
+                conversion_note=item.conversion_note,
+            )
+            for item in result.extracted_parameters
+        ],
+        missing_required_parameters=result.missing_required_parameters,
+        warnings=result.warnings,
+        source_type=result.source_type,
     )

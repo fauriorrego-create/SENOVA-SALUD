@@ -1,5 +1,6 @@
 import {
   Alert,
+  AlertTitle,
   Box,
   Chip,
   Divider,
@@ -46,8 +47,8 @@ export function XrayResultsPanel({
   if (status === 'validating') {
     return (
       <LoadingState
-        title="Validando imagen radiográfica"
-        description="Comprobando formato, tamaño, integridad y dimensiones del archivo seleccionado."
+        title="Validando radiografía de tórax"
+        description="Comprobando formato, ausencia de color fotográfico, integridad y estructura anatómica torácica."
       />
     );
   }
@@ -378,7 +379,10 @@ export function XrayResultsPanel({
 
   if (status === 'error' && error) {
     return (
-      <Alert severity="error" variant="outlined" role="alert">
+      <Alert severity="error" variant="outlined" role="alert" sx={{ borderLeftWidth: 4 }}>
+        <AlertTitle sx={{ fontWeight: 700 }}>
+          Imagen rechazada · No corresponde a una radiografía de tórax válida
+        </AlertTitle>
         {error}
       </Alert>
     );

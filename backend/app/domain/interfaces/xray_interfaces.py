@@ -28,6 +28,14 @@ class XrayImageProcessor(ABC):
         """Validate format, size, magic bytes, integrity, dimensions, and strip EXIF metadata."""
 
 
+class ChestXrayDomainValidator(ABC):
+    """Domain contract for verifying that an image corresponds to a frontal chest radiograph."""
+
+    @abstractmethod
+    def validate_chest_radiograph(self, image: ValidatedXrayImage) -> None:
+        """Raise InvalidRadiographError if the image is not a plausible frontal chest X-ray."""
+
+
 class XrayModelInferenceService(ABC):
     """Domain contract for executing approved Deep Learning inference on radiographs."""
 

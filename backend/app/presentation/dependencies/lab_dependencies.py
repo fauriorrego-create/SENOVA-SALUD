@@ -2,6 +2,7 @@ from fastapi import Depends
 
 from app.application.use_cases.lab_use_cases import (
     AnalyzeLabResultsUseCase,
+    ExtractLabDocumentUseCase,
     GetLabTestDetailUseCase,
     ListLabTestsUseCase,
 )
@@ -9,6 +10,9 @@ from app.infrastructure.config.settings import Settings, get_settings
 from app.infrastructure.database.repositories.postgres_catalog_repository import (
     PostgresLabCatalogRepository,
     PostgresTechnicalEventRepository,
+)
+from app.infrastructure.documents.lab_document_extractor import (
+    InMemoryLabDocumentExtractor,
 )
 from app.infrastructure.ml.lab_inference_adapter import SafeLabMLInferenceAdapter
 
@@ -42,4 +46,17 @@ def get_analyze_lab_results_use_case(
         catalog_repository=repository,
         technical_event_repository=event_repository,
         ml_demo_service=ml_demo_service,
+    )
+
+
+def get_extract_lab_document_use_case(
+    settings: Settings = Depends(get_settings),
+) -> ExtractLabDocumentUseCase:
+    repository = PostgresLabCatalogRepository(settings=settings)
+    extractor = InMemoryLabDocumentExtractor(max_upload_size_mb=settings.max_upload_size_mb)
+    event_repository = PostgresTechnicalEventRepository(settings=settings)
+    return ExtractLabDocumentUseCase(
+        catalog_repository=repository,
+        text_extractor=extractor,
+        technical_event_repository=event_repository,
     )

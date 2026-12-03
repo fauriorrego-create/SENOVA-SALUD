@@ -11,6 +11,33 @@ export async function fetchXrayTypes(signal?: AbortSignal): Promise<XrayTypeItem
   }
 }
 
+export interface XrayValidationResponse {
+  valid: boolean;
+  width: number | null;
+  height: number | null;
+  format: string | null;
+  code?: string | null;
+  message: string;
+}
+
+export async function validateXrayImage(params: {
+  file: File;
+  signal?: AbortSignal;
+}): Promise<XrayValidationResponse> {
+  const formData = new FormData();
+  formData.append('file', params.file);
+
+  try {
+    const response = await httpClient.post<XrayValidationResponse>('/xray/validate', formData, {
+      signal: params.signal,
+      timeout: 30000,
+    });
+    return response.data;
+  } catch (error) {
+    throw normalizeApiError(error);
+  }
+}
+
 export async function analyzeXrayImage(params: {
   file: File;
   xrayTypeId: number;

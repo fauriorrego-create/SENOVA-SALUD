@@ -10,6 +10,7 @@ from app.domain.exceptions.domain_exceptions import (
 )
 from app.domain.interfaces.technical_event_repository import TechnicalEventRepository
 from app.domain.interfaces.xray_interfaces import (
+    ChestXrayDomainValidator,
     XrayCatalogRepository,
     XrayImageProcessor,
     XrayModelInferenceService,
@@ -40,8 +41,31 @@ class ListXrayTypesUseCase:
         ]
 
 
+class ValidateXrayImageUseCase:
+    """Validates file format, safety, and frontal chest radiograph visual criteria before inference."""
+
+    def __init__(
+        self,
+        image_processor: XrayImageProcessor,
+        domain_validator: ChestXrayDomainValidator,
+    ) -> None:
+        self._image_processor = image_processor
+        self._domain_validator = domain_validator
+
+    def execute(self, payload: XrayImagePayload) -> dict[str, object]:
+        validated = self._image_processor.validate_and_sanitize(payload)
+        self._domain_validator.validate_chest_radiograph(validated)
+        return {
+            "valid": True,
+            "width": validated.width,
+            "height": validated.height,
+            "format": validated.format_name,
+            "message": "Imagen compatible con radiografía frontal de tórax en escala de grises.",
+        }
+
+
 class AnalyzeXrayUseCase:
-    """Orchestrates validation, population eligibility check, catalog check, and Deep Learning inference."""
+    """Orchestrates validation, chest X-ray domain check, population guard, and Deep Learning inference."""
 
     def __init__(
         self,
@@ -49,11 +73,13 @@ class AnalyzeXrayUseCase:
         catalog_repository: XrayCatalogRepository,
         inference_service: XrayModelInferenceService,
         technical_event_repository: TechnicalEventRepository | None = None,
+        domain_validator: ChestXrayDomainValidator | None = None,
     ) -> None:
         self._image_processor = image_processor
         self._catalog_repository = catalog_repository
         self._inference_service = inference_service
         self._technical_event_repository = technical_event_repository
+        self._domain_validator = domain_validator
 
     def execute(
         self,
@@ -78,6 +104,10 @@ class AnalyzeXrayUseCase:
                 "El modelo de análisis radiográfico aún no se encuentra disponible. "
                 "La imagen fue validada correctamente y los datos temporales fueron eliminados."
             )
+
+        # 3b. Verify frontal chest X-ray visual & anatomical domain before inference (reject photos/landscapes)
+        if self._domain_validator is not None:
+            self._domain_validator.validate_chest_radiograph(validated_image)
 
         # 4. Verify the requested X-ray type exists in the authorized catalog (RN-001)
         xray_type = self._catalog_repository.get_type_by_id(xray_type_id)

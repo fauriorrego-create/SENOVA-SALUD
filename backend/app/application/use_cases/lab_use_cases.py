@@ -1,6 +1,8 @@
 from app.application.dtos.lab_dto import (
+    ExtractedLabParameterDTO,
     LabAnalysisDTO,
     LabAnalyzedParameterDTO,
+    LabDocumentExtractionDTO,
     LabMLAssessmentDTO,
     LabParameterDTO,
     LabReferenceRangeDTO,
@@ -8,12 +10,17 @@ from app.application.dtos.lab_dto import (
     LabTestSummaryDTO,
 )
 from app.domain.entities.lab import LabParameterInput
-from app.domain.exceptions.domain_exceptions import ResourceNotFoundError
+from app.domain.exceptions.domain_exceptions import (
+    InvalidInputError,
+    ResourceNotFoundError,
+)
 from app.domain.interfaces.lab_interfaces import (
     LabCatalogRepository,
+    LabDocumentTextExtractor,
     LabMLInferenceService,
 )
 from app.domain.interfaces.technical_event_repository import TechnicalEventRepository
+from app.domain.services.lab_document_parser import parse_lab_document_text
 from app.domain.services.lab_rules import evaluate_lab_results
 from app.domain.services.population_group import resolve_age_profile
 
@@ -204,4 +211,91 @@ class AnalyzeLabResultsUseCase:
             ml_assessment=ml_dto,
             population_group=result.population_group,
             population_group_label=result.population_group_label,
+        )
+
+
+class ExtractLabDocumentUseCase:
+    """Extracts structured lab values temporarily from a PDF, TXT/CSV, or OCR text report."""
+
+    MAX_RAW_TEXT_CHARS = 100_000
+
+    def __init__(
+        self,
+        catalog_repository: LabCatalogRepository,
+        text_extractor: LabDocumentTextExtractor,
+        technical_event_repository: TechnicalEventRepository | None = None,
+    ) -> None:
+        self._catalog_repository = catalog_repository
+        self._text_extractor = text_extractor
+        self._technical_event_repository = technical_event_repository
+
+    def execute(
+        self,
+        *,
+        filename: str | None = None,
+        content_type: str | None = None,
+        raw_bytes: bytes | None = None,
+        raw_text: str | None = None,
+        preferred_test_id: int | None = None,
+    ) -> LabDocumentExtractionDTO:
+        if raw_bytes is not None and len(raw_bytes) > 0:
+            extracted_text, source_type = self._text_extractor.extract_text(
+                filename=filename or "documento.pdf",
+                content_type=content_type or "",
+                raw_bytes=raw_bytes,
+            )
+        elif raw_text is not None and raw_text.strip():
+            extracted_text = raw_text[: self.MAX_RAW_TEXT_CHARS]
+            source_type = "ocr_image"
+        else:
+            raise InvalidInputError(
+                "Debe adjuntar un archivo de resultados (PDF, TXT o CSV) o texto extraído de una imagen."
+            )
+
+        active_summaries = self._catalog_repository.list_active_tests()
+        detailed_tests = []
+        for summary in active_summaries:
+            detail = self._catalog_repository.get_test_detail(summary.id)
+            if detail is not None:
+                detailed_tests.append(detail)
+
+        parsed = parse_lab_document_text(
+            raw_text=extracted_text,
+            catalog_tests=detailed_tests,
+            preferred_test_id=preferred_test_id,
+            source_type=source_type,
+        )
+
+        # Strictly non-identifiable technical telemetry: NEVER store extracted lab values or text
+        if self._technical_event_repository is not None:
+            self._technical_event_repository.record_event(
+                module_code="lab-analysis",
+                event_type="lab_document_extract",
+                status="completed",
+            )
+
+        return LabDocumentExtractionDTO(
+            detected_test_id=parsed.detected_test_id,
+            detected_test_name=parsed.detected_test_name,
+            detected_context=parsed.detected_context,
+            detected_age_value=parsed.detected_age_value,
+            detected_age_unit=parsed.detected_age_unit,
+            detected_sex=parsed.detected_sex,
+            detected_fasting=parsed.detected_fasting,
+            extracted_parameters=[
+                ExtractedLabParameterDTO(
+                    parameter_id=item.parameter_id,
+                    parameter_name=item.parameter_name,
+                    value=item.value,
+                    unit=item.unit,
+                    raw_value=item.raw_value,
+                    raw_unit=item.raw_unit,
+                    converted_unit=item.converted_unit,
+                    conversion_note=item.conversion_note,
+                )
+                for item in parsed.extracted_parameters
+            ],
+            missing_required_parameters=list(parsed.missing_required_parameters),
+            warnings=list(parsed.warnings),
+            source_type=parsed.source_type,
         )

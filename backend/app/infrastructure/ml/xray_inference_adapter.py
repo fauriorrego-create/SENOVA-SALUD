@@ -21,7 +21,10 @@ from app.domain.entities.xray import (
     XrayFindingResult,
     XrayType,
 )
-from app.domain.exceptions.domain_exceptions import ServiceUnavailableError
+from app.domain.exceptions.domain_exceptions import (
+    InvalidRadiographError,
+    ServiceUnavailableError,
+)
 from app.domain.interfaces.xray_interfaces import XrayModelInferenceService
 from app.infrastructure.config.settings import Settings
 from app.infrastructure.ml.model_registry import (
@@ -119,8 +122,86 @@ XRAY_DISCLAIMER = (
 
 # Process-level singleton cache so weights are loaded once and reused cleanly across requests
 _MODEL_LOCK = threading.Lock()
+_INFERENCE_LOCK = threading.Lock()
 _CACHED_MODEL: Any = None
 _CACHED_ARTIFACT_KEY: tuple[str, str] | None = None
+
+# DenseNet-121 BatchNorm manifold OOD thresholds empirically calibrated against TorchXRayVision's
+# 700,000+ chest X-ray training statistics (zero extra weights or RAM).
+_OOD_MONITORED_BN_LAYERS = (
+    "transition2.norm",
+    "transition3.norm",
+    "denseblock4.denselayer16.norm2",
+    "norm5",
+)
+_OOD_COMPOSITE_MAX = 0.285
+_OOD_TRANSITION3_MEAN_Z_MAX = 0.255
+_OOD_NORM5_LOG_STD_MAX = 0.600
+
+
+def _compute_bn_drift_stats(model: Any, tensor: Any) -> tuple[Any, dict[str, tuple[float, float]]]:
+    """Run a single DenseNet-121 forward pass while measuring BatchNorm manifold drift vs chest X-rays."""
+
+    import torch
+
+    stats: dict[str, tuple[float, float]] = {}
+    hooks = []
+
+    def _make_hook(layer_name: str, module: Any):
+        running_mean = module.running_mean.detach()
+        running_std = torch.sqrt(module.running_var.detach().clamp(min=1e-5))
+
+        def _hook(_mod: Any, inputs: Any, _output: Any) -> None:
+            feat = inputs[0].detach()[0]
+            spatial_mean = feat.mean(dim=(1, 2))
+            spatial_std = feat.std(dim=(1, 2), unbiased=False)
+            mean_z = ((spatial_mean - running_mean).abs() / running_std).mean().item()
+            log_std = torch.log((spatial_std + 1e-4) / (running_std + 1e-4)).abs().mean().item()
+            stats[layer_name] = (float(mean_z), float(log_std))
+
+        return _hook
+
+    for name, module in model.features.named_modules():
+        if name in _OOD_MONITORED_BN_LAYERS and isinstance(module, torch.nn.BatchNorm2d):
+            hooks.append(module.register_forward_hook(_make_hook(name, module)))
+
+    try:
+        with _INFERENCE_LOCK:
+            logits = model(tensor)
+    finally:
+        for handle in hooks:
+            handle.remove()
+
+    return logits, stats
+
+
+def _assert_in_chest_xray_manifold(bn_stats: dict[str, tuple[float, float]]) -> None:
+    """Reject out-of-distribution grayscale images (B&W portraits/landscapes/non-chest X-rays)."""
+
+    if not all(name in bn_stats for name in _OOD_MONITORED_BN_LAYERS):
+        return
+
+    tr2_z = bn_stats["transition2.norm"][0]
+    tr3_z = bn_stats["transition3.norm"][0]
+    db4_z = bn_stats["denseblock4.denselayer16.norm2"][0]
+    n5_s = bn_stats["norm5"][1]
+    ood_score = 0.30 * tr2_z + 0.35 * tr3_z + 0.20 * db4_z + 0.15 * n5_s
+
+    if (
+        ood_score > _OOD_COMPOSITE_MAX
+        or tr3_z > _OOD_TRANSITION3_MEAN_Z_MAX
+        or n5_s > _OOD_NORM5_LOG_STD_MAX
+    ):
+        raise InvalidRadiographError(
+            "El modelo especializado en radiografía torácica (DenseNet-121) determinó que la "
+            "imagen cargada no corresponde a una radiografía frontal de tórax (por ejemplo, una "
+            "fotografía en blanco y negro, un paisaje, un documento u otro estudio anatómico). "
+            "Por seguridad clínica se bloqueó la inferencia; cargue únicamente una radiografía de tórax.",
+            details={
+                "reason": "out_of_distribution_chest_xray",
+                "oodScore": round(ood_score, 4),
+            },
+        )
 
 
 def _load_or_get_cached_densenet(artifact: Path, expected_sha256: str) -> Any:
@@ -257,7 +338,8 @@ class SafeXrayInferenceAdapter(XrayModelInferenceService):
             op_threshs = torch.tensor(TXRV_OP_THRESHS, dtype=torch.float32)
 
             with torch.inference_mode():
-                logits = model(tensor)
+                logits, bn_stats = _compute_bn_drift_stats(model, tensor)
+                _assert_in_chest_xray_manifold(bn_stats)
                 raw_probs = torch.sigmoid(logits)[0]
                 norm_scores = torch.full_like(raw_probs, 0.5)
                 mask_leq = raw_probs < op_threshs
@@ -268,7 +350,7 @@ class SafeXrayInferenceAdapter(XrayModelInferenceService):
                 )
                 norm_scores = norm_scores.clamp(0.0, 1.0)
             del tensor
-        except ServiceUnavailableError:
+        except (InvalidRadiographError, ServiceUnavailableError):
             raise
         except Exception as exc:
             raise ServiceUnavailableError(

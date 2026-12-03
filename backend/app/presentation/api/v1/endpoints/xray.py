@@ -4,17 +4,21 @@ from fastapi.concurrency import run_in_threadpool
 from app.application.use_cases.xray_use_cases import (
     AnalyzeXrayUseCase,
     ListXrayTypesUseCase,
+    ValidateXrayImageUseCase,
 )
 from app.domain.entities.xray import XrayImagePayload
+from app.domain.exceptions.domain_exceptions import SanovaDomainError
 from app.presentation.dependencies.xray_dependencies import (
     get_analyze_xray_use_case,
     get_list_xray_types_use_case,
+    get_validate_xray_image_use_case,
 )
 from app.presentation.schemas.health_schema import ErrorResponse
 from app.presentation.schemas.xray_schema import (
     XrayAnalysisResponse,
     XrayFindingResponse,
     XrayTypeResponse,
+    XrayValidationResponse,
 )
 
 router = APIRouter(prefix="/xray", tags=["X-ray Analysis"])
@@ -49,6 +53,55 @@ def list_xray_types(
         )
         for item in items
     ]
+
+
+@router.post(
+    "/validate",
+    response_model=XrayValidationResponse,
+    responses={
+        413: {"model": ErrorResponse, "description": "Archivo supera el tamaño máximo (10 MB)."},
+        415: {"model": ErrorResponse, "description": "Formato o contenido binario no admitido."},
+        422: {
+            "model": ErrorResponse,
+            "description": "La imagen no corresponde a una radiografía frontal de tórax válida.",
+        },
+    },
+    summary="Validar si una imagen corresponde a una radiografía frontal de tórax",
+    description=(
+        "Verifica formato, integridad, ausencia de color fotográfico y estructura radiográfica "
+        "torácica sin ejecutar todavía el modelo Deep Learning ni almacenar el archivo."
+    ),
+)
+async def validate_xray_image(
+    file: UploadFile = File(..., description="Archivo de imagen radiográfica en formato JPG o PNG."),
+    use_case: ValidateXrayImageUseCase = Depends(get_validate_xray_image_use_case),
+) -> XrayValidationResponse:
+    raw_bytes = await file.read()
+    payload = XrayImagePayload(
+        filename=file.filename or "",
+        content_type=file.content_type or "",
+        size_bytes=len(raw_bytes),
+        raw_bytes=raw_bytes,
+    )
+    try:
+        outcome = await run_in_threadpool(use_case.execute, payload=payload)
+    except SanovaDomainError as exc:
+        return XrayValidationResponse(
+            valid=False,
+            width=None,
+            height=None,
+            format=None,
+            code=exc.code,
+            message=exc.message,
+        )
+    return XrayValidationResponse(
+        valid=bool(outcome["valid"]),
+        width=int(outcome["width"]),
+        height=int(outcome["height"]),
+        format=str(outcome["format"]),
+        code="VALID_CHEST_XRAY",
+        message=str(outcome["message"]),
+    )
 
 
 @router.post(

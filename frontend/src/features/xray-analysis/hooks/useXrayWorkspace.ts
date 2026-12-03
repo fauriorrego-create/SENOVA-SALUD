@@ -5,7 +5,7 @@ import {
   classifyPopulationFromAge,
   type AgeUnit,
 } from '../../../shared/utils/populationGroup';
-import { analyzeXrayImage, fetchXrayTypes } from '../services/xrayService';
+import { analyzeXrayImage, fetchXrayTypes, validateXrayImage } from '../services/xrayService';
 import type {
   XrayAnalysisResponse,
   XrayFileMetadata,
@@ -83,15 +83,25 @@ export function useXrayWorkspace() {
     }
   }, []);
 
+  const isDatabaseOperational = health?.database.status === 'operational';
+
   useEffect(() => {
     if (!isReachable) {
       setXrayTypes([]);
       return;
     }
+    if (!isDatabaseOperational) {
+      setXrayTypes([]);
+      setCatalogUnavailableMessage(
+        health?.database.detail ||
+          'El catálogo de radiografías requiere conexión activa con la base de datos PostgreSQL (Supabase).'
+      );
+      return;
+    }
     const controller = new AbortController();
     void loadCatalog(controller.signal);
     return () => controller.abort();
-  }, [isReachable, loadCatalog]);
+  }, [health?.database.detail, isDatabaseOperational, isReachable, loadCatalog]);
 
   const ageCheck = useMemo(
     () => classifyPopulationFromAge(ageValueRaw, ageUnit),
@@ -223,6 +233,34 @@ export function useXrayWorkspace() {
         return;
       }
 
+      // When backend is reachable, run fast Stage-1 radiographic & thoracic anatomy verification
+      // so B&W landscapes, B&W portraits, documents, and non-chest scenes are rejected immediately.
+      if (isReachable && import.meta.env.MODE !== 'test') {
+        try {
+          const remoteCheck = await validateXrayImage({ file: incomingFile });
+          if (!remoteCheck.valid) {
+            URL.revokeObjectURL(candidateUrl);
+            setValidationError(
+              remoteCheck.message ||
+                'La imagen cargada no corresponde a una radiografía frontal de tórax válida.'
+            );
+            setStatus(file ? 'file_selected' : 'error');
+            return;
+          }
+        } catch (err) {
+          const apiErr = err instanceof ApiClientError ? err : null;
+          if (apiErr && !apiErr.isCanceled && !apiErr.isNetworkError && apiErr.statusCode >= 400 && apiErr.statusCode < 500) {
+            URL.revokeObjectURL(candidateUrl);
+            setValidationError(
+              apiErr.message ||
+                'La imagen cargada no corresponde a una radiografía frontal de tórax válida.'
+            );
+            setStatus(file ? 'file_selected' : 'error');
+            return;
+          }
+        }
+      }
+
       revokePreview();
       previewUrlRef.current = candidateUrl;
       setFile(incomingFile);
@@ -239,7 +277,7 @@ export function useXrayWorkspace() {
       });
       setStatus('file_selected');
     },
-    [file, revokePreview]
+    [file, isReachable, revokePreview]
   );
 
   const clearFile = useCallback(() => {
@@ -375,10 +413,10 @@ export function useXrayWorkspace() {
 
   const refreshAll = useCallback(() => {
     refreshHealth();
-    if (isReachable) {
+    if (isReachable && isDatabaseOperational) {
       void loadCatalog();
     }
-  }, [isReachable, loadCatalog, refreshHealth]);
+  }, [isDatabaseOperational, isReachable, loadCatalog, refreshHealth]);
 
   const effectiveStatus: XrayWorkspaceStatus =
     status === 'idle' && !healthLoading && !isReachable ? 'service_unavailable' : status;

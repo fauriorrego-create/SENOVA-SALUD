@@ -112,3 +112,34 @@ class LabAnalysisResult:
     ml_assessment: LabMLAssessment | None = None
     population_group: str | None = None
     population_group_label: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedLabParameter:
+    """Single laboratory value automatically extracted from an uploaded clinical report."""
+
+    parameter_id: int
+    parameter_name: str
+    value: float
+    unit: str
+    raw_value: str
+    raw_unit: str | None = None
+    converted_unit: bool = False
+    conversion_note: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LabDocumentExtractionResult:
+    """Structured non-identifiable extraction from an uploaded lab PDF, image OCR, or text report."""
+
+    detected_test_id: int | None
+    detected_test_name: str | None
+    detected_context: str | None
+    detected_age_value: int | None
+    detected_age_unit: str | None
+    detected_sex: str | None
+    detected_fasting: bool
+    extracted_parameters: tuple[ExtractedLabParameter, ...]
+    missing_required_parameters: tuple[str, ...]
+    warnings: tuple[str, ...]
+    source_type: str

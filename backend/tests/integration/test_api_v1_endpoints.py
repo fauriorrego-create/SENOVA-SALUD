@@ -6,6 +6,7 @@ from PIL import Image
 
 from app.application.use_cases.lab_use_cases import (
     AnalyzeLabResultsUseCase,
+    ExtractLabDocumentUseCase,
     GetLabTestDetailUseCase,
     ListLabTestsUseCase,
 )
@@ -26,10 +27,14 @@ from app.domain.interfaces.xray_interfaces import (
     XrayModelInferenceService,
 )
 from app.infrastructure.config.settings import Settings, get_settings
+from app.infrastructure.documents.lab_document_extractor import (
+    InMemoryLabDocumentExtractor,
+)
 from app.infrastructure.imaging.xray_image_processor import PillowXrayImageProcessor
 from app.main import create_app
 from app.presentation.dependencies.lab_dependencies import (
     get_analyze_lab_results_use_case,
+    get_extract_lab_document_use_case,
     get_lab_test_detail_use_case,
     get_list_lab_tests_use_case,
 )
@@ -240,3 +245,98 @@ def test_end_to_end_contracts_match_frontend_camel_case_schema() -> None:
     assert lab_body["testName"] == "Prueba técnica de contrato"
     assert lab_body["parameters"][0]["classification"] == "normal"
     assert lab_body["parameters"][0]["enteredValue"] == 88.5
+
+
+def test_xray_validate_and_lab_extract_endpoints_enforce_domain_rules() -> None:
+    from pathlib import Path
+
+    app = create_app(Settings(app_env="development", database_url="", model_path=""))
+
+    class _RealisticLabRepo(LabCatalogRepository):
+        def _test(self) -> LabTest:
+            return LabTest(
+                id=2,
+                name="Perfil metabólico, renal y lipídico",
+                description="Fixture",
+                status="active",
+                contexts=("Adulto masculino (ayuno ≥ 8 h)", "Adulto femenino (ayuno ≥ 8 h)"),
+                code="metabolic_renal_lipid",
+                supports_age_context=True,
+                parameters=(
+                    LabParameter(
+                        id=10,
+                        lab_test_id=2,
+                        name="Glucosa en ayunas",
+                        unit="mg/dL",
+                        allowed_units=("mg/dL",),
+                        required=True,
+                        allow_negative=False,
+                        status="active",
+                        reference_ranges=(
+                            ReferenceRange(1, 10, 70.0, 99.0, "Adulto masculino (ayuno ≥ 8 h)", "ADA", "v1"),
+                        ),
+                    ),
+                    LabParameter(
+                        id=11,
+                        lab_test_id=2,
+                        name="Colesterol total",
+                        unit="mg/dL",
+                        allowed_units=("mg/dL",),
+                        required=True,
+                        allow_negative=False,
+                        status="active",
+                        reference_ranges=(
+                            ReferenceRange(2, 11, None, 200.0, "Adulto masculino (ayuno ≥ 8 h)", "ATP III", "v1"),
+                        ),
+                    ),
+                ),
+            )
+
+        def list_active_tests(self) -> list[LabTest]:
+            return [self._test()]
+
+        def get_test_detail(self, lab_test_id: int) -> LabTest | None:
+            return self._test() if lab_test_id == 2 else None
+
+    app.dependency_overrides[get_extract_lab_document_use_case] = lambda: ExtractLabDocumentUseCase(
+        catalog_repository=_RealisticLabRepo(),
+        text_extractor=InMemoryLabDocumentExtractor(max_upload_size_mb=10),
+    )
+
+    client = TestClient(app)
+
+    # 1. X-ray validate rejects non-chest solid gray image cleanly with valid=False & NOT_A_CHEST_XRAY
+    bad_xray = client.post(
+        "/api/v1/xray/validate",
+        files={"file": ("paisaje.png", _sample_png_bytes(), "image/png")},
+    )
+    assert bad_xray.status_code == 200
+    assert bad_xray.json()["valid"] is False
+    assert bad_xray.json()["code"] == "NOT_A_CHEST_XRAY"
+
+    # 2. X-ray validate accepts real frontal chest radiograph
+    demo_xray = Path(__file__).resolve().parents[3] / "frontend" / "public" / "demo-xrays" / "sample_chest_xray_01.png"
+    if demo_xray.is_file():
+        ok_xray = client.post(
+            "/api/v1/xray/validate",
+            files={"file": (demo_xray.name, demo_xray.read_bytes(), "image/png")},
+        )
+        assert ok_xray.status_code == 200
+        assert ok_xray.json()["valid"] is True
+
+    # 3. Lab extract parses uploaded TXT report into camelCase auto-fill contract
+    report_bytes = (
+        "Edad: 48 años  Sexo: Masculino  Ayuno\n"
+        "Glucosa en ayunas: 94 mg/dL\n"
+        "Colesterol total: 212 mg/dL\n"
+    ).encode("utf-8")
+    ext_res = client.post(
+        "/api/v1/lab-results/extract",
+        files={"file": ("laboratorio.txt", report_bytes, "text/plain")},
+    )
+    assert ext_res.status_code == 200
+    ext_body = ext_res.json()
+    assert ext_body["detectedTestId"] == 2
+    assert ext_body["detectedAgeValue"] == 48
+    assert ext_body["detectedContext"] == "Adulto masculino (ayuno ≥ 8 h)"
+    assert len(ext_body["extractedParameters"]) == 2

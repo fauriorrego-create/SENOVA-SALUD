@@ -1,14 +1,21 @@
 export { LabAnalysisPage } from './pages/LabAnalysisPage';
-export { fetchLabTests, fetchLabTestDetail, analyzeLabResults } from './services/labService';
+export {
+  fetchLabTests,
+  fetchLabTestDetail,
+  analyzeLabResults,
+  extractLabDocument,
+} from './services/labService';
 export {
   validateLabForm,
   validateLabParameterInput,
   getApplicableReferenceRange,
 } from './validation/labValidation';
 export type {
+  ExtractedLabParameter,
   LabAnalysisRequestPayload,
   LabAnalysisResponse,
   LabAnalyzedParameterResult,
+  LabDocumentExtractionResponse,
   LabFieldValidation,
   LabParameterDefinition,
   LabParameterInputValue,

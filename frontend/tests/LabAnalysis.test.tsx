@@ -416,4 +416,68 @@ describe('Laboratory analysis workspace, validations, and dynamic contract compo
     await user.click(rulesButtons[0]);
     expect(onRunRulesPreset).toHaveBeenCalledWith(LAB_RULES_POPULATION_DEMO_PRESETS[0]);
   });
+
+  it('renders LabDocumentUploadCard, accepts sample report upload, and displays auto-filled summary chips', async () => {
+    const { LabDocumentUploadCard } = await import(
+      '../src/features/lab-analysis/components/LabDocumentUploadCard'
+    );
+    const user = userEvent.setup();
+    const onUploadFile = vi.fn();
+
+    render(
+      <ThemeProvider theme={sanovaTheme}>
+        <CssBaseline />
+        <LabDocumentUploadCard
+          isExtracting={false}
+          progressLabel={null}
+          progressPercent={null}
+          extractedFileName="hemograma.pdf"
+          extractionError={null}
+          extractionResult={{
+            detectedTestId: 1,
+            detectedTestName: 'Hemograma básico',
+            detectedContext: 'Adulto femenino',
+            detectedAgeValue: 34,
+            detectedAgeUnit: 'years',
+            detectedSex: 'female',
+            detectedFasting: false,
+            extractedParameters: [
+              {
+                parameterId: 1,
+                parameterName: 'Hemoglobina',
+                value: 13.8,
+                unit: 'g/dL',
+                rawValue: '13.8',
+                convertedUnit: false,
+              },
+              {
+                parameterId: 4,
+                parameterName: 'Plaquetas',
+                value: 265,
+                unit: '×10³/µL',
+                rawValue: '265.000',
+                rawUnit: '/mm3',
+                convertedUnit: true,
+                conversionNote: 'Convertido automáticamente de 265.000 /mm³ a 265 ×10³/µL.',
+              },
+            ],
+            missingRequiredParameters: [],
+            warnings: [],
+            sourceType: 'pdf',
+          }}
+          onUploadFile={onUploadFile}
+          onClearExtraction={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByText(/Subir examen para autocompletar/i)).toBeInTheDocument();
+    expect(screen.getByText(/Formulario autocompletado \(2 parámetros\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hemoglobina: 13\.8 g\/dL/i)).toBeInTheDocument();
+    expect(screen.getByText(/Plaquetas: 265 ×10³\/µL ↻/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Ejemplo Hemograma/i }));
+    expect(onUploadFile).toHaveBeenCalledTimes(1);
+    expect(onUploadFile.mock.calls[0][0].name).toBe('ejemplo_hemograma.txt');
+  });
 });

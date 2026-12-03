@@ -136,7 +136,10 @@ class LocalModelAvailabilityChecker(ModelAvailabilityChecker):
             else ComponentHealth(
                 status=ServiceStatus.UNAVAILABLE,
                 detail=(
-                    "Modelo Deep Learning radiográfico no disponible (requiere registro activo en "
+                    "No fue posible verificar el modelo radiográfico porque no hay conexión con la "
+                    "base de datos PostgreSQL (Supabase). Verifique DATABASE_URL en backend/.env."
+                    if not db_ok
+                    else "Modelo Deep Learning radiográfico no disponible (requiere registro activo en "
                     "ai_models y artefacto xray_model_v1.0.0.pt con SHA-256 verificado)."
                 ),
             )
@@ -153,7 +156,10 @@ class LocalModelAvailabilityChecker(ModelAvailabilityChecker):
             else ComponentHealth(
                 status=ServiceStatus.UNAVAILABLE,
                 detail=(
-                    "Demostración ML experimental de laboratorio no disponible (requiere registro activo "
+                    "No fue posible verificar el modelo ML de laboratorio porque no hay conexión con "
+                    "la base de datos PostgreSQL (Supabase). Verifique DATABASE_URL en backend/.env."
+                    if not db_ok
+                    else "Demostración ML experimental de laboratorio no disponible (requiere registro activo "
                     "en ai_models y artefacto lab_model_v1.0.0.joblib con SHA-256 verificado)."
                 ),
             )
